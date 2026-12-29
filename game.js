@@ -628,6 +628,38 @@ export class Game {
     this.effects.drawEntryPortal(ctx);
     this.effects.drawFirewallLine(ctx, this.integrity / this.maxIntegrity);
 
+    // Draw static network obstacles for the sector (e.g. Level 1 Cyber Training relay nodes)
+    if (this.currentLevel.obstacles) {
+      for (const ob of this.currentLevel.obstacles) {
+        ctx.save();
+        ctx.translate(ob.x, ob.y);
+        ctx.fillStyle = "rgba(18, 36, 72, 0.85)";
+        ctx.strokeStyle = "#b84dff";
+        ctx.shadowColor = "#b84dff";
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i < 6; i++) {
+          const a = (Math.PI / 3) * i;
+          const px = Math.cos(a) * ob.radius;
+          const py = Math.sin(a) * ob.radius;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#e6f4ff";
+        ctx.font = "700 8px ui-monospace, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(ob.label || "NODE", 0, 0);
+        ctx.restore();
+      }
+    }
+
     for (const pkt of this.packets) pkt.draw(ctx);
     for (const proj of this.projectiles) proj.draw(ctx);
 
@@ -775,5 +807,31 @@ export class Game {
     ctx.fillText(comboText, this.width - 182, 54);
 
     ctx.restore();
+
+    // Two-step interactive tutorial banner for Level 1: Cyber Training
+    if (this.currentLevel.tutorial && this.state === "PLAYING") {
+      const step = this.elapsed < 16 ? 1 : 2;
+      const msg =
+        step === 1
+          ? "STEP 1/2 — IDENTIFY: BLUE (✓ SAFE) passes through  •  RED (✕ MAL) is harmful"
+          : "STEP 2/2 — INTERCEPT: Press [F] / R-CLICK for SHIELD  •  [SPACE] / L-CLICK to FIRE";
+      const accent = step === 1 ? "#00d4ff" : "#00ff9d";
+
+      ctx.save();
+      ctx.fillStyle = "rgba(4, 12, 28, 0.84)";
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(this.width / 2 - 340, this.height - 58, 680, 28, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = "700 11px ui-monospace, Consolas, monospace";
+      ctx.fillStyle = accent;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(msg, this.width / 2, this.height - 44);
+      ctx.restore();
+    }
   }
 }
