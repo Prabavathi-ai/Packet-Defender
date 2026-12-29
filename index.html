@@ -11,6 +11,13 @@
     <main class="stage-frame" id="stageFrame">
       <canvas id="gameCanvas" width="1280" height="720" aria-label="Packet Defender game canvas"></canvas>
 
+      <!-- Subtle CRT scanline & corner HUD brackets -->
+      <div class="scanline-layer" aria-hidden="true"></div>
+      <div class="hud-corner tl" aria-hidden="true"></div>
+      <div class="hud-corner tr" aria-hidden="true"></div>
+      <div class="hud-corner bl" aria-hidden="true"></div>
+      <div class="hud-corner br" aria-hidden="true"></div>
+
       <!-- Top-right quick controls (always accessible) -->
       <div class="corner-controls" aria-label="Game controls">
         <button id="muteBtn" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle audio">
@@ -21,35 +28,224 @@
         </button>
       </div>
 
-      <!-- Main Menu Overlay -->
-      <section id="menuOverlay" class="overlay visible" role="dialog" aria-modal="true">
-        <div class="panel menu-panel">
-          <div class="eyebrow">NETWORK DEFENSE PROTOCOL v2.6</div>
-          <h1 class="title">
-            PACKET DEFENDER
-            <span>CYBER GUARDIAN</span>
-          </h1>
-          <p class="subtitle">
-            Intercept hostile payloads before they breach the Core Firewall.
-            Let <strong class="c-cyan">SAFE</strong> packets through and neutralize
-            <strong class="c-red">MALWARE</strong>, <strong class="c-purple">TROJANS</strong>,
-            <strong class="c-amber">PHISHING</strong> &amp; <strong class="c-magenta">RANSOMWARE</strong>.
-          </p>
+      <!-- Main Menu Overlay (full-stage transparent over animated circuit canvas) -->
+      <section id="menuOverlay" class="overlay menu-overlay visible" role="dialog" aria-modal="true">
+        <!-- HOME VIEW -->
+        <div id="menuHome" class="menu-view active">
+          <div class="status-pill">
+            <span class="pulse-dot"></span>
+            NETWORK DEFENSE PROTOCOL // v2.6 ONLINE
+          </div>
 
-          <div class="level-select-wrap">
-            <div class="section-label">SELECT SECTOR</div>
+          <div class="hero-title-wrap">
+            <h1 class="hero-title">
+              <span class="title-main" data-text="PACKET DEFENDER">PACKET DEFENDER</span>
+              <span class="title-sub">
+                <span class="title-sep"></span>
+                CYBER GUARDIAN
+                <span class="title-sep"></span>
+              </span>
+            </h1>
+          </div>
+
+          <nav class="menu-nav" aria-label="Main menu">
+            <button id="playBtn" class="cyber-btn primary-cyber" type="button">
+              <span class="btn-tag">01</span>
+              <span class="btn-label">PLAY</span>
+              <span class="btn-arrow">▶</span>
+            </button>
+            <button id="levelSelectBtn" class="cyber-btn" type="button">
+              <span class="btn-tag">02</span>
+              <span class="btn-label">LEVEL SELECT</span>
+              <span class="btn-arrow">▸</span>
+            </button>
+            <button id="howToPlayBtn" class="cyber-btn" type="button">
+              <span class="btn-tag">03</span>
+              <span class="btn-label">HOW TO PLAY</span>
+              <span class="btn-arrow">▸</span>
+            </button>
+            <button id="settingsBtn" class="cyber-btn" type="button">
+              <span class="btn-tag">04</span>
+              <span class="btn-label">SETTINGS</span>
+              <span class="btn-arrow">▸</span>
+            </button>
+            <button id="creditsBtn" class="cyber-btn" type="button">
+              <span class="btn-tag">05</span>
+              <span class="btn-label">CREDITS</span>
+              <span class="btn-arrow">▸</span>
+            </button>
+          </nav>
+
+          <div class="menu-footer">
+            <span><kbd>WASD</kbd> MOVE</span>
+            <span><kbd>SPACE</kbd> / <kbd>CLICK</kbd> FIRE</span>
+            <span><kbd>E</kbd> EMP NOVA</span>
+            <span>6 SECTORS</span>
+          </div>
+        </div>
+
+        <!-- LEVEL SELECT VIEW -->
+        <div id="menuLevels" class="menu-view sub-panel-view">
+          <div class="panel sub-panel wide-panel">
+            <div class="sub-header">
+              <div>
+                <div class="eyebrow">SECTOR DIRECTORY</div>
+                <h2 class="panel-title">LEVEL SELECT</h2>
+              </div>
+              <button class="back-btn" data-back="home" type="button">← BACK</button>
+            </div>
             <div id="levelGrid" class="level-grid"></div>
+            <div class="sub-footer-row">
+              <button id="deploySelectedBtn" class="cyber-btn primary-cyber inline-cyber" type="button">
+                <span class="btn-label">DEPLOY SELECTED SECTOR</span>
+                <span class="btn-arrow">▶</span>
+              </button>
+            </div>
           </div>
+        </div>
 
-          <div class="cta-row">
-            <button id="startBtn" class="primary-btn" type="button">DEPLOY GUARDIAN</button>
+        <!-- HOW TO PLAY VIEW -->
+        <div id="menuHowTo" class="menu-view sub-panel-view">
+          <div class="panel sub-panel wide-panel">
+            <div class="sub-header">
+              <div>
+                <div class="eyebrow">TACTICAL BRIEFING</div>
+                <h2 class="panel-title">HOW TO PLAY</h2>
+              </div>
+              <button class="back-btn" data-back="home" type="button">← BACK</button>
+            </div>
+
+            <div class="briefing-grid">
+              <div class="brief-card">
+                <div class="brief-dot c-green"></div>
+                <div>
+                  <strong>SAFE PACKET</strong>
+                  <p>Let pass or escort for bonus score &amp; combo stability.</p>
+                </div>
+              </div>
+              <div class="brief-card">
+                <div class="brief-dot c-red"></div>
+                <div>
+                  <strong>MALWARE</strong>
+                  <p>Standard hostile payload. Destroy before firewall breach.</p>
+                </div>
+              </div>
+              <div class="brief-card">
+                <div class="brief-dot c-amber"></div>
+                <div>
+                  <strong>PHISHING</strong>
+                  <p>Weaves sinusoidally across lanes. Track and intercept.</p>
+                </div>
+              </div>
+              <div class="brief-card">
+                <div class="brief-dot c-purple"></div>
+                <div>
+                  <strong>TROJAN</strong>
+                  <p>Armored node that splits into 2 fast malware shards.</p>
+                </div>
+              </div>
+              <div class="brief-card">
+                <div class="brief-dot c-orange"></div>
+                <div>
+                  <strong>DDOS SWARM</strong>
+                  <p>High-speed packet bursts. Use EMP Nova when overwhelmed.</p>
+                </div>
+              </div>
+              <div class="brief-card">
+                <div class="brief-dot c-magenta"></div>
+                <div>
+                  <strong>RANSOMWARE BOSS</strong>
+                  <p>Multi-HP siege node that fires counter-pulses.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="controls-bar">
+              <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> / Drag Move</span>
+              <span><kbd>SPACE</kbd> / Click Fire</span>
+              <span><kbd>E</kbd> / <kbd>SHIFT</kbd> EMP Nova</span>
+              <span><kbd>P</kbd> / <kbd>ESC</kbd> Pause</span>
+            </div>
           </div>
+        </div>
 
-          <div class="controls-hint">
-            <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> Move</span>
-            <span><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Fire</span>
-            <span><kbd>E</kbd> / <kbd>SHIFT</kbd> EMP Nova</span>
-            <span><kbd>P</kbd> Pause</span>
+        <!-- SETTINGS VIEW -->
+        <div id="menuSettings" class="menu-view sub-panel-view">
+          <div class="panel sub-panel">
+            <div class="sub-header">
+              <div>
+                <div class="eyebrow">SYSTEM CONFIG</div>
+                <h2 class="panel-title">SETTINGS</h2>
+              </div>
+              <button class="back-btn" data-back="home" type="button">← BACK</button>
+            </div>
+
+            <div class="settings-list">
+              <div class="setting-row">
+                <div>
+                  <strong>SOUND EFFECTS (SFX)</strong>
+                  <span>Procedural laser, explosion &amp; UI audio</span>
+                </div>
+                <button id="toggleSfxSetting" class="toggle-pill on" type="button">ON</button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong>SCREEN SHAKE</strong>
+                  <span>Dynamic impact feedback on hits &amp; EMP</span>
+                </div>
+                <button id="toggleShakeSetting" class="toggle-pill on" type="button">ON</button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong>NETWORK PARTICLES</strong>
+                  <span>Floating binary &amp; constellation mesh</span>
+                </div>
+                <button id="toggleParticlesSetting" class="toggle-pill on" type="button">ON</button>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong>SECTOR PROGRESS</strong>
+                  <span id="progressStatus">Reset unlocked sector data</span>
+                </div>
+                <button id="resetProgressBtn" class="danger-pill" type="button">RESET</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CREDITS VIEW -->
+        <div id="menuCredits" class="menu-view sub-panel-view">
+          <div class="panel sub-panel">
+            <div class="sub-header">
+              <div>
+                <div class="eyebrow">DEVELOPMENT LOG</div>
+                <h2 class="panel-title">CREDITS</h2>
+              </div>
+              <button class="back-btn" data-back="home" type="button">← BACK</button>
+            </div>
+
+            <div class="credits-box">
+              <div class="credit-item">
+                <span class="credit-role">TITLE</span>
+                <span class="credit-val">PACKET DEFENDER: CYBER GUARDIAN</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">ENGINE</span>
+                <span class="credit-val">HTML5 Canvas 2D + Modular ES6 JS</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">AUDIO</span>
+                <span class="credit-val">Procedural Web Audio API Synthesizer</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">VISUALS</span>
+                <span class="credit-val">Real-Time Vector &amp; Neon Shader Effects</span>
+              </div>
+              <div class="credit-item">
+                <span class="credit-role">ARCHITECTURE</span>
+                <span class="credit-val">6-Sector Scalable Defense System</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -60,9 +256,11 @@
           <div class="eyebrow">SYSTEM SUSPENDED</div>
           <h2 class="panel-title">PAUSED</h2>
           <div class="btn-stack">
-            <button id="resumeBtn" class="primary-btn" type="button">RESUME</button>
+            <button id="resumeBtn" class="cyber-btn primary-cyber inline-cyber" type="button">
+              <span class="btn-label">RESUME</span>
+            </button>
             <button id="restartBtn" class="secondary-btn" type="button">RESTART SECTOR</button>
-            <button id="menuBtn" class="ghost-btn" type="button">SECTOR SELECT</button>
+            <button id="menuBtn" class="ghost-btn" type="button">MAIN MENU</button>
           </div>
         </div>
       </section>
@@ -74,9 +272,11 @@
           <h2 id="completeTitle" class="panel-title">SECTOR 1 CLEARED</h2>
           <div id="completeStats" class="stats-grid"></div>
           <div class="btn-stack">
-            <button id="nextLevelBtn" class="primary-btn" type="button">NEXT SECTOR</button>
+            <button id="nextLevelBtn" class="cyber-btn primary-cyber inline-cyber" type="button">
+              <span class="btn-label">NEXT SECTOR</span>
+            </button>
             <button id="replayLevelBtn" class="secondary-btn" type="button">REPLAY SECTOR</button>
-            <button id="completeMenuBtn" class="ghost-btn" type="button">SECTOR SELECT</button>
+            <button id="completeMenuBtn" class="ghost-btn" type="button">MAIN MENU</button>
           </div>
         </div>
       </section>
@@ -88,8 +288,10 @@
           <h2 class="panel-title">BREACH DETECTED</h2>
           <div id="gameOverStats" class="stats-grid"></div>
           <div class="btn-stack">
-            <button id="retryBtn" class="primary-btn" type="button">REBOOT &amp; RETRY</button>
-            <button id="overMenuBtn" class="ghost-btn" type="button">SECTOR SELECT</button>
+            <button id="retryBtn" class="cyber-btn primary-cyber inline-cyber" type="button">
+              <span class="btn-label">REBOOT &amp; RETRY</span>
+            </button>
+            <button id="overMenuBtn" class="ghost-btn" type="button">MAIN MENU</button>
           </div>
         </div>
       </section>
@@ -102,8 +304,10 @@
           <p class="subtitle">The Core Mainframe is 100% secure. Outstanding defense.</p>
           <div id="victoryStats" class="stats-grid"></div>
           <div class="btn-stack">
-            <button id="playAgainBtn" class="primary-btn" type="button">PLAY AGAIN</button>
-            <button id="victoryMenuBtn" class="ghost-btn" type="button">SECTOR SELECT</button>
+            <button id="playAgainBtn" class="cyber-btn primary-cyber inline-cyber" type="button">
+              <span class="btn-label">PLAY AGAIN</span>
+            </button>
+            <button id="victoryMenuBtn" class="ghost-btn" type="button">MAIN MENU</button>
           </div>
         </div>
       </section>

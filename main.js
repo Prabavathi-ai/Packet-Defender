@@ -1,4 +1,4 @@
-// main.js - Bootstrap, UI overlays, input listeners, and responsive canvas mapping
+// main.js - Bootstrap, futuristic menu navigation, settings, input mapping
 
 import { Game } from "./game.js";
 import { LEVELS } from "./levels.js";
@@ -10,11 +10,35 @@ const levelCompleteOverlay = document.getElementById("levelCompleteOverlay");
 const gameOverOverlay = document.getElementById("gameOverOverlay");
 const victoryOverlay = document.getElementById("victoryOverlay");
 
+// Menu sub-views
+const menuViews = {
+  home: document.getElementById("menuHome"),
+  levels: document.getElementById("menuLevels"),
+  howto: document.getElementById("menuHowTo"),
+  settings: document.getElementById("menuSettings"),
+  credits: document.getElementById("menuCredits"),
+};
+
 const levelGrid = document.getElementById("levelGrid");
 const muteBtn = document.getElementById("muteBtn");
 const pauseBtn = document.getElementById("pauseBtn");
 
-const startBtn = document.getElementById("startBtn");
+// Menu navigation buttons
+const playBtn = document.getElementById("playBtn");
+const levelSelectBtn = document.getElementById("levelSelectBtn");
+const howToPlayBtn = document.getElementById("howToPlayBtn");
+const settingsBtn = document.getElementById("settingsBtn");
+const creditsBtn = document.getElementById("creditsBtn");
+const deploySelectedBtn = document.getElementById("deploySelectedBtn");
+
+// Settings controls
+const toggleSfxSetting = document.getElementById("toggleSfxSetting");
+const toggleShakeSetting = document.getElementById("toggleShakeSetting");
+const toggleParticlesSetting = document.getElementById("toggleParticlesSetting");
+const resetProgressBtn = document.getElementById("resetProgressBtn");
+const progressStatus = document.getElementById("progressStatus");
+
+// Pause & End screen buttons
 const resumeBtn = document.getElementById("resumeBtn");
 const restartBtn = document.getElementById("restartBtn");
 const menuBtn = document.getElementById("menuBtn");
@@ -32,6 +56,25 @@ const gameOverStats = document.getElementById("gameOverStats");
 const victoryStats = document.getElementById("victoryStats");
 
 let selectedLevelId = 1;
+
+function showMenuView(viewKey) {
+  Object.entries(menuViews).forEach(([key, el]) => {
+    el.classList.toggle("active", key === viewKey);
+  });
+}
+
+function attachRipple(button, event) {
+  const rect = button.getBoundingClientRect();
+  const size = Math.max(rect.width, rect.height);
+  const ripple = document.createElement("span");
+  ripple.className = "click-ripple";
+  ripple.style.width = `${size}px`;
+  ripple.style.height = `${size}px`;
+  ripple.style.left = `${event.clientX - rect.left - size / 2}px`;
+  ripple.style.top = `${event.clientY - rect.top - size / 2}px`;
+  button.appendChild(ripple);
+  setTimeout(() => ripple.remove(), 480);
+}
 
 function renderStats(container, info) {
   container.innerHTML = `
@@ -60,17 +103,27 @@ function renderLevelCards(unlockedLevel) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "level-card" + (lvl.id === selectedLevelId ? " selected" : "");
+    btn.style.borderTopColor = lvl.id === selectedLevelId ? lvl.theme : "";
+    const bossTag = lvl.bossCount > 0 ? ` • ${lvl.bossCount} BOSS` : "";
     btn.innerHTML = `
-      <div class="lvl-num">${lvl.code}</div>
+      <div class="lvl-num" style="color:${lvl.theme}">${lvl.code}</div>
       <div class="lvl-name">${lvl.name}</div>
-      <div class="lvl-badge">${lvl.id <= unlockedLevel ? "READY" : "UNLOCKED"}</div>
+      <div class="lvl-meta">${lvl.duration}s${bossTag}${lvl.id <= unlockedLevel ? " • READY" : ""}</div>
     `;
     btn.addEventListener("click", () => {
+      game.sfx.uiClick();
       selectedLevelId = lvl.id;
       renderLevelCards(unlockedLevel);
     });
     levelGrid.appendChild(btn);
   }
+}
+
+function syncAudioUI() {
+  const isOn = !game.sfx.muted;
+  muteBtn.textContent = isOn ? "SFX: ON" : "SFX: OFF";
+  toggleSfxSetting.textContent = isOn ? "ON" : "OFF";
+  toggleSfxSetting.classList.toggle("on", isOn);
 }
 
 function showOnly(targetOverlay) {
@@ -86,6 +139,7 @@ const game = new Game(canvas, {
 
     if (state === "MENU") {
       renderLevelCards(info.unlockedLevel);
+      showMenuView("home");
       showOnly(menuOverlay);
     } else if (state === "PLAYING") {
       showOnly(null);
@@ -105,8 +159,69 @@ const game = new Game(canvas, {
   },
 });
 
-// UI Button Bindings
-startBtn.addEventListener("click", () => game.startLevel(selectedLevelId, false));
+// Global ripple & click sound on all .cyber-btn buttons
+document.querySelectorAll(".cyber-btn").forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    attachRipple(btn, e);
+    game.sfx.uiClick();
+  });
+});
+
+// Back buttons inside menu sub-views
+document.querySelectorAll("[data-back='home']").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    game.sfx.uiClick();
+    showMenuView("home");
+  });
+});
+
+// Main Menu Navigation
+playBtn.addEventListener("click", () => game.startLevel(selectedLevelId, false));
+levelSelectBtn.addEventListener("click", () => {
+  renderLevelCards(game.unlockedLevel);
+  showMenuView("levels");
+});
+howToPlayBtn.addEventListener("click", () => showMenuView("howto"));
+settingsBtn.addEventListener("click", () => {
+  syncAudioUI();
+  showMenuView("settings");
+});
+creditsBtn.addEventListener("click", () => showMenuView("credits"));
+deploySelectedBtn.addEventListener("click", () => game.startLevel(selectedLevelId, false));
+
+// Settings toggles
+toggleSfxSetting.addEventListener("click", () => {
+  game.toggleMute();
+  syncAudioUI();
+  game.sfx.uiClick();
+});
+
+toggleShakeSetting.addEventListener("click", () => {
+  game.settings.screenShake = !game.settings.screenShake;
+  toggleShakeSetting.textContent = game.settings.screenShake ? "ON" : "OFF";
+  toggleShakeSetting.classList.toggle("on", game.settings.screenShake);
+  game.sfx.uiClick();
+});
+
+toggleParticlesSetting.addEventListener("click", () => {
+  game.settings.particles = !game.settings.particles;
+  toggleParticlesSetting.textContent = game.settings.particles ? "ON" : "OFF";
+  toggleParticlesSetting.classList.toggle("on", game.settings.particles);
+  game.sfx.uiClick();
+});
+
+resetProgressBtn.addEventListener("click", () => {
+  game.resetProgress();
+  selectedLevelId = 1;
+  renderLevelCards(game.unlockedLevel);
+  progressStatus.textContent = "Progress reset to Sector 01.";
+  game.sfx.uiClick();
+  setTimeout(() => {
+    progressStatus.textContent = "Reset unlocked sector data";
+  }, 2200);
+});
+
+// Pause & End Screen Bindings
 resumeBtn.addEventListener("click", () => game.togglePause());
 restartBtn.addEventListener("click", () => game.startLevel(game.currentLevel.id, false));
 menuBtn.addEventListener("click", () => game.goToMenu());
@@ -127,8 +242,8 @@ victoryMenuBtn.addEventListener("click", () => game.goToMenu());
 
 pauseBtn.addEventListener("click", () => game.togglePause());
 muteBtn.addEventListener("click", () => {
-  const muted = game.toggleMute();
-  muteBtn.textContent = muted ? "SFX: OFF" : "SFX: ON";
+  game.toggleMute();
+  syncAudioUI();
 });
 
 // Keyboard controls
@@ -145,8 +260,8 @@ window.addEventListener("keydown", (e) => {
   if (key === "e" || key === "shift") game.triggerEmp();
   if (key === "p" || key === "escape") game.togglePause();
   if (key === "m") {
-    const muted = game.toggleMute();
-    muteBtn.textContent = muted ? "SFX: OFF" : "SFX: ON";
+    game.toggleMute();
+    syncAudioUI();
   }
 });
 
@@ -190,4 +305,5 @@ window.addEventListener("pointerup", () => {
 
 // Boot
 renderLevelCards(game.unlockedLevel);
+syncAudioUI();
 game.startLoop();

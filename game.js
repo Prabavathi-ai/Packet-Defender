@@ -70,6 +70,10 @@ class SoundFX {
   emp() {
     this.beep(320, 40, 0.45, "sine", 0.12);
   }
+
+  uiClick() {
+    this.beep(780, 1020, 0.055, "sine", 0.035);
+  }
 }
 
 export class Game {
@@ -87,6 +91,10 @@ export class Game {
     this.state = "MENU"; // MENU | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER | VICTORY
     this.currentLevel = LEVELS[0];
     this.unlockedLevel = this.loadProgress();
+    this.settings = {
+      screenShake: true,
+      particles: true,
+    };
 
     this.packets = [];
     this.projectiles = [];
@@ -182,6 +190,15 @@ export class Game {
     this.packets = [];
     this.projectiles = [];
     this.notifyState();
+  }
+
+  resetProgress() {
+    this.unlockedLevel = 1;
+    try {
+      localStorage.setItem("pd_unlocked_level", "1");
+    } catch {
+      // Ignore storage errors
+    }
   }
 
   toggleMute() {
@@ -446,17 +463,23 @@ export class Game {
 
   render() {
     const ctx = this.ctx;
-    const shake = this.effects.getShakeOffset();
+    const shake = this.settings.screenShake ? this.effects.getShakeOffset() : { x: 0, y: 0 };
 
     ctx.save();
     ctx.translate(shake.x, shake.y);
+
+    if (this.state === "MENU") {
+      this.effects.drawMenuBackground(ctx, this.settings.particles);
+      ctx.restore();
+      return;
+    }
 
     this.effects.drawBackground(ctx, this.currentLevel.theme);
     this.effects.drawFirewallLine(ctx, this.integrity / this.maxIntegrity, this.currentLevel.theme);
 
     for (const pkt of this.packets) pkt.draw(ctx);
     for (const proj of this.projectiles) proj.draw(ctx);
-    if (this.state !== "MENU") this.player.draw(ctx);
+    this.player.draw(ctx);
 
     this.effects.drawEffects(ctx);
     ctx.restore();
