@@ -115,6 +115,9 @@ export class Game {
     this.escapedHarmful = 0;
     this.incorrectInterceptions = 0;
     this.successfulScans = 0;
+    this.displayScore = 0;
+    this.displayIntegrity = 100;
+    this.scorePop = 0;
 
     this.input = {
       left: false,
@@ -180,6 +183,9 @@ export class Game {
     this.escapedHarmful = 0;
     this.incorrectInterceptions = 0;
     this.successfulScans = 0;
+    this.displayScore = 0;
+    this.displayIntegrity = 100;
+    this.scorePop = 0;
     this.state = "PLAYING";
     this.notifyState();
   }
@@ -384,6 +390,16 @@ export class Game {
     if (this.state !== "PLAYING") return;
 
     this.elapsed += dt;
+
+    // Smooth animated HUD values
+    if (this.displayScore !== this.score) {
+      if (this.score > this.displayScore) this.scorePop = 1;
+      const diff = this.score - this.displayScore;
+      this.displayScore += diff * Math.min(1, dt * 12);
+      if (Math.abs(diff) < 1) this.displayScore = this.score;
+    }
+    this.scorePop = Math.max(0, this.scorePop - dt * 5);
+    this.displayIntegrity += (this.integrity - this.displayIntegrity) * Math.min(1, dt * 10);
 
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -646,57 +662,117 @@ export class Game {
 
   drawHud(ctx) {
     ctx.save();
-    // Top-left: Sector & Firewall integrity
-    ctx.font = "700 12px ui-monospace, Consolas, monospace";
+    const mistakes = this.escapedHarmful + this.incorrectInterceptions;
+
+    // Top-left: Sector, Network Health & EMP bars inside subtle glass card
+    ctx.fillStyle = "rgba(4, 12, 28, 0.72)";
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.28)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(14, 10, 310, 56, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = "700 11px ui-monospace, Consolas, monospace";
     ctx.fillStyle = this.currentLevel.theme;
     ctx.textAlign = "left";
-    ctx.fillText(`${this.currentLevel.code} // ${this.currentLevel.name.toUpperCase()}`, 22, 28);
+    ctx.fillText(`${this.currentLevel.code} // ${this.currentLevel.name.toUpperCase()}`, 26, 26);
 
-    // Integrity bar
-    const barW = 210;
-    const ratio = this.integrity / this.maxIntegrity;
+    // Smooth Network Health bar
+    const barW = 190;
+    const ratio = Math.max(0, Math.min(1, this.displayIntegrity / this.maxIntegrity));
     const barColor = ratio > 0.55 ? "#00ff9d" : ratio > 0.25 ? "#ffb800" : "#ff3864";
     ctx.fillStyle = "rgba(255,255,255,0.12)";
-    ctx.fillRect(22, 38, barW, 10);
+    ctx.beginPath();
+    ctx.roundRect(26, 33, barW, 10, 4);
+    ctx.fill();
     ctx.fillStyle = barColor;
-    ctx.fillRect(22, 38, barW * ratio, 10);
-    ctx.font = "700 11px ui-monospace, Consolas, monospace";
-    ctx.fillStyle = "#e6f4ff";
-    ctx.fillText(`INTEGRITY ${Math.round(this.integrity)}%`, 240, 47);
+    ctx.shadowColor = barColor;
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.roundRect(26, 33, Math.max(4, barW * ratio), 10, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
 
-    // EMP bar
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = "#e6f4ff";
+    ctx.fillText(`NET ${Math.round(this.displayIntegrity)}%`, 224, 42);
+
+    // EMP Charge bar
     const empRatio = this.player.empCharge / 100;
     ctx.fillStyle = "rgba(255,255,255,0.12)";
-    ctx.fillRect(22, 56, 130, 7);
+    ctx.beginPath();
+    ctx.roundRect(26, 50, 120, 6, 3);
+    ctx.fill();
     ctx.fillStyle = empRatio >= 1 ? "#00f0ff" : "#3a7ca5";
-    ctx.fillRect(22, 56, 130 * empRatio, 7);
+    ctx.beginPath();
+    ctx.roundRect(26, 50, 120 * empRatio, 6, 3);
+    ctx.fill();
     ctx.fillStyle = empRatio >= 1 ? "#00f0ff" : "#8aa4c2";
-    ctx.fillText(empRatio >= 1 ? "EMP READY [E]" : `EMP ${Math.round(this.player.empCharge)}%`, 160, 63);
+    ctx.fillText(empRatio >= 1 ? "EMP READY [E]" : `EMP ${Math.round(this.player.empCharge)}%`, 154, 56);
 
-    // Top-center: Progress timer bar
+    // Top-center: Timer bar + Live Telemetry Strip
+    const cx = this.width / 2;
+    ctx.fillStyle = "rgba(4, 12, 28, 0.72)";
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.28)";
+    ctx.beginPath();
+    ctx.roundRect(cx - 165, 10, 330, 56, 8);
+    ctx.fill();
+    ctx.stroke();
+
     const timeRatio = Math.min(1, this.elapsed / this.currentLevel.duration);
     const leftSec = Math.max(0, Math.ceil(this.currentLevel.duration - this.elapsed));
     ctx.textAlign = "center";
     ctx.fillStyle = "#e6f4ff";
-    ctx.font = "700 14px ui-monospace, Consolas, monospace";
-    ctx.fillText(`T-${leftSec}s`, this.width / 2, 26);
-    ctx.fillStyle = "rgba(255,255,255,0.12)";
-    ctx.fillRect(this.width / 2 - 120, 34, 240, 6);
-    ctx.fillStyle = this.currentLevel.theme;
-    ctx.fillRect(this.width / 2 - 120, 34, 240 * timeRatio, 6);
+    ctx.font = "700 13px ui-monospace, Consolas, monospace";
+    ctx.fillText(`TIME REMAINING: ${leftSec}s`, cx, 26);
 
-    // Top-right (left of HTML buttons): Score & Combo
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.beginPath();
+    ctx.roundRect(cx - 135, 32, 270, 6, 3);
+    ctx.fill();
+    ctx.fillStyle = this.currentLevel.theme;
+    ctx.beginPath();
+    ctx.roundRect(cx - 135, 32, 270 * timeRatio, 6, 3);
+    ctx.fill();
+
+    // Telemetry counts row
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = "#00f0ff";
+    ctx.fillText(`⚡ ${this.destroyedCount}`, cx - 95, 54);
+    ctx.fillStyle = "#00ff9d";
+    ctx.fillText(`✓ ${this.safeSaved}`, cx, 54);
+    ctx.fillStyle = mistakes > 0 ? "#ff3864" : "#8aa4c2";
+    ctx.fillText(`✕ ${mistakes}`, cx + 95, 54);
+
+    // Top-right (left of HTML SFX/PAUSE buttons): Animated Score & Combo
+    ctx.fillStyle = "rgba(4, 12, 28, 0.72)";
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.28)";
+    ctx.beginPath();
+    ctx.roundRect(this.width - 348, 10, 178, 56, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(this.width - 182, 34);
+    const popScale = 1 + this.scorePop * 0.14;
+    ctx.scale(popScale, popScale);
     ctx.textAlign = "right";
-    ctx.font = "700 22px ui-monospace, Consolas, monospace";
+    ctx.font = "800 22px ui-monospace, Consolas, monospace";
     ctx.fillStyle = "#ffffff";
-    ctx.fillText(String(this.score).padStart(6, "0"), this.width - 170, 34);
-    ctx.font = "700 11px ui-monospace, Consolas, monospace";
+    ctx.shadowColor = this.scorePop > 0.1 ? "#00f0ff" : "transparent";
+    ctx.shadowBlur = this.scorePop > 0.1 ? 14 : 0;
+    ctx.fillText(String(Math.round(this.displayScore)).padStart(6, "0"), 0, 0);
+    ctx.restore();
+
+    ctx.textAlign = "right";
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
     const comboText =
       this.player.scoreBoostTimer > 0
-        ? `COMBO x${this.combo} (2x BOOST)`
+        ? `COMBO x${this.combo} • 2x BOOST`
         : `COMBO x${this.combo}`;
     ctx.fillStyle = this.combo > 1 || this.player.scoreBoostTimer > 0 ? "#ffb800" : "#8aa4c2";
-    ctx.fillText(comboText, this.width - 170, 52);
+    ctx.fillText(comboText, this.width - 182, 54);
 
     ctx.restore();
   }
