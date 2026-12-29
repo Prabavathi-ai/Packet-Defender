@@ -102,6 +102,7 @@ export class EffectsManager {
   }
 
   spawnExplosion(x, y, color, count = 18, speed = 190) {
+    if (this.particles.length > 180) count = Math.min(count, 6);
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
       const spd = speed * (0.35 + Math.random() * 0.75);
@@ -119,6 +120,7 @@ export class EffectsManager {
   }
 
   spawnSparks(x, y, color, count = 6) {
+    if (this.particles.length > 180) return;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const spd = 70 + Math.random() * 140;
