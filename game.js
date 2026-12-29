@@ -1,0 +1,525 @@
+// game.js - Core engine, state machine, audio synth, wave spawner, collisions, HUD
+
+import { EffectsManager } from "./effects.js";
+import { getLevelById, LEVELS, pickPacketType } from "./levels.js";
+import { Packet, Projectile } from "./packets.js";
+import { Player } from "./player.js";
+
+class SoundFX {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+
+  ensureContext() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === "suspended") {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  toggleMute() {
+    this.muted = !this.muted;
+    return this.muted;
+  }
+
+  beep(freq, endFreq, duration, type = "square", volume = 0.06) {
+    if (this.muted) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration);
+  }
+
+  shoot() {
+    this.beep(680, 260, 0.07, "triangle", 0.04);
+  }
+
+  explode() {
+    this.beep(200, 48, 0.16, "sawtooth", 0.07);
+  }
+
+  hit() {
+    this.beep(140, 55, 0.22, "sawtooth", 0.09);
+  }
+
+  safe() {
+    this.beep(520, 880, 0.12, "sine", 0.05);
+  }
+
+  powerup() {
+    this.beep(440, 1040, 0.2, "triangle", 0.07);
+  }
+
+  emp() {
+    this.beep(320, 40, 0.45, "sine", 0.12);
+  }
+}
+
+export class Game {
+  constructor(canvas, callbacks = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.width = 1280;
+    this.height = 720;
+    this.callbacks = callbacks;
+
+    this.effects = new EffectsManager(this.width, this.height);
+    this.player = new Player(this.width, this.height);
+    this.sfx = new SoundFX();
+
+    this.state = "MENU"; // MENU | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER | VICTORY
+    this.currentLevel = LEVELS[0];
+    this.unlockedLevel = this.loadProgress();
+
+    this.packets = [];
+    this.projectiles = [];
+    this.score = 0;
+    this.combo = 1;
+    this.comboTimer = 0;
+    this.integrity = 100;
+    this.maxIntegrity = 100;
+    this.elapsed = 0;
+    this.spawnTimer = 0.5;
+    this.bossesSpawned = 0;
+    this.destroyedCount = 0;
+    this.safeSaved = 0;
+
+    this.input = {
+      left: false,
+      right: false,
+      up: false,
+      down: false,
+      fire: false,
+    };
+    this.pointer = { active: false, x: this.width / 2, y: this.height - 92, down: false };
+
+    this.rafId = null;
+    this.lastTime = 0;
+  }
+
+  loadProgress() {
+    try {
+      const val = parseInt(localStorage.getItem("pd_unlocked_level") || "1", 10);
+      return Number.isFinite(val) ? Math.max(1, Math.min(LEVELS.length, val)) : 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  saveProgress(levelId) {
+    if (levelId > this.unlockedLevel) {
+      this.unlockedLevel = Math.min(LEVELS.length, levelId);
+      try {
+        localStorage.setItem("pd_unlocked_level", String(this.unlockedLevel));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
+
+  startLoop() {
+    if (this.rafId) return;
+    this.lastTime = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.05, Math.max(0.001, (now - this.lastTime) / 1000));
+      this.lastTime = now;
+      this.update(dt);
+      this.render();
+      this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  startLevel(levelId = 1, keepScore = false) {
+    this.currentLevel = getLevelById(levelId);
+    this.packets = [];
+    this.projectiles = [];
+    this.effects.reset();
+    this.player.reset();
+    if (!keepScore) this.score = 0;
+    this.combo = 1;
+    this.comboTimer = 0;
+    this.integrity = this.maxIntegrity;
+    this.elapsed = 0;
+    this.spawnTimer = 0.6;
+    this.bossesSpawned = 0;
+    this.destroyedCount = 0;
+    this.safeSaved = 0;
+    this.state = "PLAYING";
+    this.notifyState();
+  }
+
+  togglePause() {
+    if (this.state === "PLAYING") {
+      this.state = "PAUSED";
+      this.notifyState();
+    } else if (this.state === "PAUSED") {
+      this.state = "PLAYING";
+      this.lastTime = performance.now();
+      this.notifyState();
+    }
+  }
+
+  goToMenu() {
+    this.state = "MENU";
+    this.packets = [];
+    this.projectiles = [];
+    this.notifyState();
+  }
+
+  toggleMute() {
+    return this.sfx.toggleMute();
+  }
+
+  triggerEmp() {
+    if (this.state !== "PLAYING") return;
+    if (!this.player.consumeEmp()) return;
+
+    this.sfx.emp();
+    this.effects.spawnShockwave(this.player.x, this.player.y, "#00f0ff", 900);
+    this.effects.addShake(10, 0.35);
+    this.effects.spawnPopup(this.player.x, this.player.y - 36, "EMP NOVA!", "#00f0ff", 22);
+
+    // Clear enemy projectiles
+    this.projectiles = this.projectiles.filter((p) => p.fromPlayer);
+
+    // Damage or destroy hostile packets
+    for (const pkt of this.packets) {
+      if (!pkt.isHostile) continue;
+      if (pkt.type === "ransomware") {
+        const killed = pkt.takeDamage(6);
+        this.effects.spawnSparks(pkt.x, pkt.y, "#00f0ff", 14);
+        if (killed) this.handlePacketDestroyed(pkt, true);
+      } else {
+        pkt.alive = false;
+        this.handlePacketDestroyed(pkt, true);
+      }
+    }
+  }
+
+  notifyState() {
+    if (typeof this.callbacks.onStateChange === "function") {
+      this.callbacks.onStateChange(this.state, {
+        level: this.currentLevel,
+        score: this.score,
+        integrity: Math.round(this.integrity),
+        destroyed: this.destroyedCount,
+        safeSaved: this.safeSaved,
+        unlockedLevel: this.unlockedLevel,
+      });
+    }
+  }
+
+  handlePacketDestroyed(pkt, fromEmp = false) {
+    this.effects.spawnExplosion(pkt.x, pkt.y, pkt.color, pkt.type === "ransomware" ? 36 : 16);
+    if (!fromEmp) this.sfx.explode();
+
+    if (pkt.isHostile) {
+      const mult = this.player.scoreBoostTimer > 0 ? this.combo * 2 : this.combo;
+      const pts = pkt.score * mult;
+      this.score += pts;
+      this.destroyedCount += 1;
+      this.combo = Math.min(8, this.combo + 1);
+      this.comboTimer = 2.6;
+      this.effects.spawnPopup(pkt.x, pkt.y, `+${pts}`, pkt.color, 15);
+
+      // Trojan splits into two fast malware shards
+      if (pkt.type === "trojan" && !fromEmp) {
+        this.packets.push(
+          new Packet("malware", Math.max(24, pkt.x - 24), pkt.y, this.currentLevel.speedScale, {
+            isSplitChild: true,
+          }),
+          new Packet("malware", Math.min(this.width - 24, pkt.x + 24), pkt.y, this.currentLevel.speedScale, {
+            isSplitChild: true,
+          })
+        );
+      }
+    } else if (pkt.type === "safe") {
+      // Penalty for shooting safe packets
+      this.combo = 1;
+      this.score = Math.max(0, this.score - 50);
+      this.effects.spawnPopup(pkt.x, pkt.y, "-50 FRIENDLY", "#ff3864", 13);
+    } else if (pkt.type === "powerup") {
+      this.applyPowerup(pkt);
+    }
+  }
+
+  applyPowerup(pkt) {
+    this.sfx.powerup();
+    if (pkt.powerKind === "shield") {
+      this.integrity = Math.min(this.maxIntegrity, this.integrity + 25);
+      this.effects.spawnPopup(pkt.x, pkt.y, "+25 SHIELD", "#00ff9d", 16);
+    } else if (pkt.powerKind === "overdrive") {
+      this.player.overdriveTimer = 7;
+      this.effects.spawnPopup(pkt.x, pkt.y, "OVERDRIVE!", "#ffb800", 16);
+    } else if (pkt.powerKind === "emp") {
+      this.player.empCharge = 100;
+      this.effects.spawnPopup(pkt.x, pkt.y, "EMP READY!", "#00f0ff", 16);
+    } else if (pkt.powerKind === "score") {
+      this.player.scoreBoostTimer = 8;
+      this.effects.spawnPopup(pkt.x, pkt.y, "2x SCORE!", "#b84dff", 16);
+    }
+  }
+
+  spawnWavePacket() {
+    const lvl = this.currentLevel;
+    const margin = 52;
+    const x = margin + Math.random() * (this.width - margin * 2);
+
+    // Spawn boss on levels 5 and 6 at scheduled times
+    if (
+      lvl.bossCount > 0 &&
+      this.bossesSpawned < lvl.bossCount &&
+      this.elapsed > (lvl.duration / (lvl.bossCount + 1)) * (this.bossesSpawned + 1)
+    ) {
+      this.bossesSpawned += 1;
+      this.packets.push(new Packet("ransomware", this.width / 2, -55, lvl.speedScale));
+      this.effects.spawnPopup(this.width / 2, 110, "WARNING: RANSOMWARE NODE", "#ff2ebd", 20);
+      this.effects.addShake(7, 0.3);
+      return;
+    }
+
+    const type = pickPacketType(lvl.weights);
+    this.packets.push(new Packet(type, x, -32, lvl.speedScale));
+  }
+
+  update(dt) {
+    this.effects.update(dt, this.state === "PLAYING" ? this.currentLevel.speedScale : 0.45);
+    if (this.state !== "PLAYING") return;
+
+    this.elapsed += dt;
+
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.combo = 1;
+    }
+
+    this.player.update(dt, this.input, this.pointer);
+
+    if (this.input.fire || this.pointer.down) {
+      const shots = this.player.tryFire();
+      if (shots.length > 0) {
+        this.projectiles.push(...shots);
+        this.sfx.shoot();
+      }
+    }
+
+    // Dynamic spawn rate ramps up smoothly across the sector
+    const progress = Math.min(1, this.elapsed / this.currentLevel.duration);
+    const interval =
+      this.currentLevel.spawnInterval -
+      (this.currentLevel.spawnInterval - this.currentLevel.minSpawnInterval) * progress;
+
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0 && this.elapsed < this.currentLevel.duration - 1.5) {
+      this.spawnWavePacket();
+      this.spawnTimer = interval;
+    }
+
+    // Update projectiles
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      p.update(dt, this.width, this.height);
+      if (!p.alive) this.projectiles.splice(i, 1);
+    }
+
+    // Update packets
+    const spawnEnemyShot = (sx, sy) => {
+      this.projectiles.push(
+        new Projectile(sx, sy, 0, 320, { fromPlayer: false, color: "#ff2ebd", radius: 7, damage: 10 })
+      );
+    };
+
+    for (let i = this.packets.length - 1; i >= 0; i--) {
+      const pkt = this.packets[i];
+      pkt.update(dt, this.width, this.height, spawnEnemyShot);
+
+      // Reached bottom firewall line
+      if (pkt.y + pkt.radius >= this.height - 26 && pkt.alive) {
+        pkt.alive = false;
+        if (pkt.type === "safe") {
+          this.safeSaved += 1;
+          const pts = pkt.score * this.combo;
+          this.score += pts;
+          this.sfx.safe();
+          this.effects.spawnPopup(pkt.x, this.height - 48, `SAFE +${pts}`, "#00ff9d", 14);
+        } else if (pkt.isHostile) {
+          this.damageCore(pkt.damage, pkt.x, this.height - 34, pkt.color);
+        }
+      }
+
+      if (!pkt.alive) this.packets.splice(i, 1);
+    }
+
+    // Collisions: Player projectiles vs packets
+    for (const proj of this.projectiles) {
+      if (!proj.fromPlayer || !proj.alive) continue;
+      for (const pkt of this.packets) {
+        if (!pkt.alive) continue;
+        const dist = Math.hypot(proj.x - pkt.x, proj.y - pkt.y);
+        if (dist <= pkt.radius + proj.radius + 3) {
+          proj.alive = false;
+          this.effects.spawnSparks(proj.x, proj.y, pkt.color, 5);
+          if (pkt.takeDamage(proj.damage)) {
+            this.handlePacketDestroyed(pkt);
+          }
+          break;
+        }
+      }
+    }
+
+    // Collisions: Player ship vs packets
+    for (const pkt of this.packets) {
+      if (!pkt.alive) continue;
+      const dist = Math.hypot(this.player.x - pkt.x, this.player.y - pkt.y);
+      if (dist <= this.player.radius + pkt.radius - 2) {
+        pkt.alive = false;
+        if (pkt.type === "powerup") {
+          this.applyPowerup(pkt);
+        } else if (pkt.type === "safe") {
+          this.safeSaved += 1;
+          this.score += pkt.score;
+          this.sfx.safe();
+          this.effects.spawnPopup(pkt.x, pkt.y, `ESCORT +${pkt.score}`, "#00ff9d", 15);
+        } else if (pkt.isHostile && this.player.invulnTimer <= 0) {
+          this.player.invulnTimer = 0.85;
+          this.damageCore(pkt.damage, pkt.x, pkt.y, pkt.color);
+          this.effects.spawnExplosion(pkt.x, pkt.y, pkt.color, 18);
+        }
+      }
+    }
+
+    // Collisions: Enemy projectiles vs player
+    for (const proj of this.projectiles) {
+      if (proj.fromPlayer || !proj.alive) continue;
+      const dist = Math.hypot(this.player.x - proj.x, this.player.y - proj.y);
+      if (dist <= this.player.radius + proj.radius && this.player.invulnTimer <= 0) {
+        proj.alive = false;
+        this.player.invulnTimer = 0.7;
+        this.damageCore(proj.damage, proj.x, proj.y, proj.color);
+      }
+    }
+
+    // Check sector completion
+    const bossesLeft = this.packets.some((p) => p.type === "ransomware");
+    if (this.elapsed >= this.currentLevel.duration && !bossesLeft) {
+      if (this.currentLevel.id >= LEVELS.length) {
+        this.state = "VICTORY";
+      } else {
+        this.saveProgress(this.currentLevel.id + 1);
+        this.state = "LEVEL_COMPLETE";
+      }
+      this.notifyState();
+    }
+  }
+
+  damageCore(amount, x, y, color) {
+    this.integrity = Math.max(0, this.integrity - amount);
+    this.combo = 1;
+    this.sfx.hit();
+    this.effects.addShake(8, 0.22);
+    this.effects.spawnExplosion(x, y, color, 14);
+    this.effects.spawnPopup(x, y, `-${amount}%`, "#ff3864", 16);
+
+    if (this.integrity <= 0) {
+      this.state = "GAME_OVER";
+      this.notifyState();
+    }
+  }
+
+  render() {
+    const ctx = this.ctx;
+    const shake = this.effects.getShakeOffset();
+
+    ctx.save();
+    ctx.translate(shake.x, shake.y);
+
+    this.effects.drawBackground(ctx, this.currentLevel.theme);
+    this.effects.drawFirewallLine(ctx, this.integrity / this.maxIntegrity, this.currentLevel.theme);
+
+    for (const pkt of this.packets) pkt.draw(ctx);
+    for (const proj of this.projectiles) proj.draw(ctx);
+    if (this.state !== "MENU") this.player.draw(ctx);
+
+    this.effects.drawEffects(ctx);
+    ctx.restore();
+
+    if (this.state === "PLAYING" || this.state === "PAUSED") {
+      this.drawHud(ctx);
+    }
+  }
+
+  drawHud(ctx) {
+    ctx.save();
+    // Top-left: Sector & Firewall integrity
+    ctx.font = "700 12px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = this.currentLevel.theme;
+    ctx.textAlign = "left";
+    ctx.fillText(`${this.currentLevel.code} // ${this.currentLevel.name.toUpperCase()}`, 22, 28);
+
+    // Integrity bar
+    const barW = 210;
+    const ratio = this.integrity / this.maxIntegrity;
+    const barColor = ratio > 0.55 ? "#00ff9d" : ratio > 0.25 ? "#ffb800" : "#ff3864";
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(22, 38, barW, 10);
+    ctx.fillStyle = barColor;
+    ctx.fillRect(22, 38, barW * ratio, 10);
+    ctx.font = "700 11px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = "#e6f4ff";
+    ctx.fillText(`INTEGRITY ${Math.round(this.integrity)}%`, 240, 47);
+
+    // EMP bar
+    const empRatio = this.player.empCharge / 100;
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(22, 56, 130, 7);
+    ctx.fillStyle = empRatio >= 1 ? "#00f0ff" : "#3a7ca5";
+    ctx.fillRect(22, 56, 130 * empRatio, 7);
+    ctx.fillStyle = empRatio >= 1 ? "#00f0ff" : "#8aa4c2";
+    ctx.fillText(empRatio >= 1 ? "EMP READY [E]" : `EMP ${Math.round(this.player.empCharge)}%`, 160, 63);
+
+    // Top-center: Progress timer bar
+    const timeRatio = Math.min(1, this.elapsed / this.currentLevel.duration);
+    const leftSec = Math.max(0, Math.ceil(this.currentLevel.duration - this.elapsed));
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#e6f4ff";
+    ctx.font = "700 14px ui-monospace, Consolas, monospace";
+    ctx.fillText(`T-${leftSec}s`, this.width / 2, 26);
+    ctx.fillStyle = "rgba(255,255,255,0.12)";
+    ctx.fillRect(this.width / 2 - 120, 34, 240, 6);
+    ctx.fillStyle = this.currentLevel.theme;
+    ctx.fillRect(this.width / 2 - 120, 34, 240 * timeRatio, 6);
+
+    // Top-right (left of HTML buttons): Score & Combo
+    ctx.textAlign = "right";
+    ctx.font = "700 22px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(String(this.score).padStart(6, "0"), this.width - 170, 34);
+    ctx.font = "700 11px ui-monospace, Consolas, monospace";
+    const comboText =
+      this.player.scoreBoostTimer > 0
+        ? `COMBO x${this.combo} (2x BOOST)`
+        : `COMBO x${this.combo}`;
+    ctx.fillStyle = this.combo > 1 || this.player.scoreBoostTimer > 0 ? "#ffb800" : "#8aa4c2";
+    ctx.fillText(comboText, this.width - 170, 52);
+
+    ctx.restore();
+  }
+}

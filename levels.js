@@ -1,0 +1,133 @@
+// levels.js - Scalable configuration for 6 playable sectors
+
+export const LEVELS = [
+  {
+    id: 1,
+    code: "SECTOR 01",
+    name: "Localhost Perimeter",
+    theme: "#00f0ff",
+    duration: 42,
+    spawnInterval: 1.05,
+    minSpawnInterval: 0.72,
+    speedScale: 1.0,
+    bossCount: 0,
+    weights: {
+      safe: 0.24,
+      malware: 0.62,
+      phishing: 0.08,
+      trojan: 0.0,
+      ddos: 0.0,
+      powerup: 0.06,
+    },
+  },
+  {
+    id: 2,
+    code: "SECTOR 02",
+    name: "Subnet Firewall",
+    theme: "#00d4ff",
+    duration: 48,
+    spawnInterval: 0.92,
+    minSpawnInterval: 0.62,
+    speedScale: 1.12,
+    bossCount: 0,
+    weights: {
+      safe: 0.2,
+      malware: 0.44,
+      phishing: 0.24,
+      trojan: 0.06,
+      ddos: 0.0,
+      powerup: 0.06,
+    },
+  },
+  {
+    id: 3,
+    code: "SECTOR 03",
+    name: "Proxy Maze",
+    theme: "#7c6cff",
+    duration: 54,
+    spawnInterval: 0.85,
+    minSpawnInterval: 0.56,
+    speedScale: 1.2,
+    bossCount: 0,
+    weights: {
+      safe: 0.17,
+      malware: 0.34,
+      phishing: 0.2,
+      trojan: 0.22,
+      ddos: 0.0,
+      powerup: 0.07,
+    },
+  },
+  {
+    id: 4,
+    code: "SECTOR 04",
+    name: "DDoS Storm",
+    theme: "#ff9d00",
+    duration: 58,
+    spawnInterval: 0.72,
+    minSpawnInterval: 0.42,
+    speedScale: 1.32,
+    bossCount: 0,
+    weights: {
+      safe: 0.14,
+      malware: 0.24,
+      phishing: 0.14,
+      trojan: 0.12,
+      ddos: 0.29,
+      powerup: 0.07,
+    },
+  },
+  {
+    id: 5,
+    code: "SECTOR 05",
+    name: "Zero-Day Breach",
+    theme: "#ff4f9a",
+    duration: 62,
+    spawnInterval: 0.68,
+    minSpawnInterval: 0.4,
+    speedScale: 1.38,
+    bossCount: 1,
+    weights: {
+      safe: 0.14,
+      malware: 0.22,
+      phishing: 0.18,
+      trojan: 0.18,
+      ddos: 0.2,
+      powerup: 0.08,
+    },
+  },
+  {
+    id: 6,
+    code: "SECTOR 06",
+    name: "Core Mainframe",
+    theme: "#ff2ebd",
+    duration: 70,
+    spawnInterval: 0.62,
+    minSpawnInterval: 0.36,
+    speedScale: 1.48,
+    bossCount: 2,
+    weights: {
+      safe: 0.12,
+      malware: 0.2,
+      phishing: 0.18,
+      trojan: 0.2,
+      ddos: 0.22,
+      powerup: 0.08,
+    },
+  },
+];
+
+export function pickPacketType(weights) {
+  const entries = Object.entries(weights).filter(([, w]) => w > 0);
+  const total = entries.reduce((sum, [, w]) => sum + w, 0);
+  let r = Math.random() * total;
+  for (const [type, w] of entries) {
+    r -= w;
+    if (r <= 0) return type;
+  }
+  return "malware";
+}
+
+export function getLevelById(id) {
+  return LEVELS.find((lvl) => lvl.id === id) || LEVELS[0];
+}

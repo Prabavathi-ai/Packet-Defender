@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PACKET DEFENDER: CYBER GUARDIAN</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <main class="stage-frame" id="stageFrame">
+      <canvas id="gameCanvas" width="1280" height="720" aria-label="Packet Defender game canvas"></canvas>
+
+      <!-- Top-right quick controls (always accessible) -->
+      <div class="corner-controls" aria-label="Game controls">
+        <button id="muteBtn" class="icon-btn" type="button" title="Toggle Audio (M)" aria-label="Toggle audio">
+          SFX: ON
+        </button>
+        <button id="pauseBtn" class="icon-btn hidden" type="button" title="Pause (P / Esc)" aria-label="Pause game">
+          PAUSE
+        </button>
+      </div>
+
+      <!-- Main Menu Overlay -->
+      <section id="menuOverlay" class="overlay visible" role="dialog" aria-modal="true">
+        <div class="panel menu-panel">
+          <div class="eyebrow">NETWORK DEFENSE PROTOCOL v2.6</div>
+          <h1 class="title">
+            PACKET DEFENDER
+            <span>CYBER GUARDIAN</span>
+          </h1>
+          <p class="subtitle">
+            Intercept hostile payloads before they breach the Core Firewall.
+            Let <strong class="c-cyan">SAFE</strong> packets through and neutralize
+            <strong class="c-red">MALWARE</strong>, <strong class="c-purple">TROJANS</strong>,
+            <strong class="c-amber">PHISHING</strong> &amp; <strong class="c-magenta">RANSOMWARE</strong>.
+          </p>
+
+          <div class="level-select-wrap">
+            <div class="section-label">SELECT SECTOR</div>
+            <div id="levelGrid" class="level-grid"></div>
+          </div>
+
+          <div class="cta-row">
+            <button id="startBtn" class="primary-btn" type="button">DEPLOY GUARDIAN</button>
+          </div>
+
+          <div class="controls-hint">
+            <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> Move</span>
+            <span><kbd>SPACE</kbd> / <kbd>CLICK</kbd> Fire</span>
+            <span><kbd>E</kbd> / <kbd>SHIFT</kbd> EMP Nova</span>
+            <span><kbd>P</kbd> Pause</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="pauseOverlay" class="overlay" role="dialog" aria-modal="true">
+        <div class="panel compact-panel">
+          <div class="eyebrow">SYSTEM SUSPENDED</div>
+          <h2 class="panel-title">PAUSED</h2>
+          <div class="btn-stack">
+            <button id="resumeBtn" class="primary-btn" type="button">RESUME</button>
+            <button id="restartBtn" class="secondary-btn" type="button">RESTART SECTOR</button>
+            <button id="menuBtn" class="ghost-btn" type="button">SECTOR SELECT</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section id="levelCompleteOverlay" class="overlay" role="dialog" aria-modal="true">
+        <div class="panel compact-panel">
+          <div class="eyebrow c-cyan">FIREWALL SECURED</div>
+          <h2 id="completeTitle" class="panel-title">SECTOR 1 CLEARED</h2>
+          <div id="completeStats" class="stats-grid"></div>
+          <div class="btn-stack">
+            <button id="nextLevelBtn" class="primary-btn" type="button">NEXT SECTOR</button>
+            <button id="replayLevelBtn" class="secondary-btn" type="button">REPLAY SECTOR</button>
+            <button id="completeMenuBtn" class="ghost-btn" type="button">SECTOR SELECT</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="gameOverOverlay" class="overlay" role="dialog" aria-modal="true">
+        <div class="panel compact-panel">
+          <div class="eyebrow c-red">CORE COMPROMISED</div>
+          <h2 class="panel-title">BREACH DETECTED</h2>
+          <div id="gameOverStats" class="stats-grid"></div>
+          <div class="btn-stack">
+            <button id="retryBtn" class="primary-btn" type="button">REBOOT &amp; RETRY</button>
+            <button id="overMenuBtn" class="ghost-btn" type="button">SECTOR SELECT</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section id="victoryOverlay" class="overlay" role="dialog" aria-modal="true">
+        <div class="panel compact-panel">
+          <div class="eyebrow c-cyan">ALL 6 SECTORS DEFENDED</div>
+          <h2 class="panel-title">CYBER GUARDIAN</h2>
+          <p class="subtitle">The Core Mainframe is 100% secure. Outstanding defense.</p>
+          <div id="victoryStats" class="stats-grid"></div>
+          <div class="btn-stack">
+            <button id="playAgainBtn" class="primary-btn" type="button">PLAY AGAIN</button>
+            <button id="victoryMenuBtn" class="ghost-btn" type="button">SECTOR SELECT</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
