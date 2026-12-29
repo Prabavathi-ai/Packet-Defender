@@ -115,6 +115,8 @@ export class Game {
     this.escapedHarmful = 0;
     this.incorrectInterceptions = 0;
     this.successfulScans = 0;
+    this.slowMoTimer = 0;
+    this.scannerBoostTimer = 0;
     this.displayScore = 0;
     this.displayIntegrity = 100;
     this.scorePop = 0;
@@ -185,6 +187,8 @@ export class Game {
     this.escapedHarmful = 0;
     this.incorrectInterceptions = 0;
     this.successfulScans = 0;
+    this.slowMoTimer = 0;
+    this.scannerBoostTimer = 0;
     this.displayScore = 0;
     this.displayIntegrity = 100;
     this.scorePop = 0;
@@ -309,18 +313,24 @@ export class Game {
 
   applyPowerup(pkt) {
     this.sfx.powerup();
-    if (pkt.powerKind === "shield") {
+    this.effects.spawnShockwave(pkt.x, pkt.y, pkt.color, 90);
+    this.effects.spawnSparks(pkt.x, pkt.y, pkt.color, 12);
+    if (pkt.powerKind === "slowmo") {
+      this.slowMoTimer = 6;
+      this.effects.spawnPopup(pkt.x, pkt.y, "SLOW MOTION 6s", "#38bdf8", 16);
+    } else if (pkt.powerKind === "shield") {
       this.integrity = Math.min(this.maxIntegrity, this.integrity + 25);
       this.effects.spawnPopup(pkt.x, pkt.y, "+25 SHIELD", "#00ff9d", 16);
-    } else if (pkt.powerKind === "overdrive") {
-      this.player.overdriveTimer = 7;
-      this.effects.spawnPopup(pkt.x, pkt.y, "OVERDRIVE!", "#ffb800", 16);
-    } else if (pkt.powerKind === "emp") {
-      this.player.empCharge = 100;
-      this.effects.spawnPopup(pkt.x, pkt.y, "EMP READY!", "#00f0ff", 16);
+    } else if (pkt.powerKind === "scanner") {
+      this.scannerBoostTimer = 8;
+      this.effects.spawnPopup(pkt.x, pkt.y, "SCANNER UPGRADE 8s", "#00ffea", 16);
     } else if (pkt.powerKind === "score") {
       this.player.scoreBoostTimer = 8;
-      this.effects.spawnPopup(pkt.x, pkt.y, "2x SCORE!", "#b84dff", 16);
+      this.effects.spawnPopup(pkt.x, pkt.y, "2x SCORE 8s", "#ffd400", 16);
+    } else if (pkt.powerKind === "energy") {
+      this.player.empCharge = 100;
+      this.player.shieldCooldown = 0;
+      this.effects.spawnPopup(pkt.x, pkt.y, "ENERGY FULL!", "#b84dff", 16);
     }
   }
 
@@ -428,6 +438,8 @@ export class Game {
     }
     this.scorePop = Math.max(0, this.scorePop - dt * 5);
     this.displayIntegrity += (this.integrity - this.displayIntegrity) * Math.min(1, dt * 10);
+    if (this.slowMoTimer > 0) this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
+    if (this.scannerBoostTimer > 0) this.scannerBoostTimer = Math.max(0, this.scannerBoostTimer - dt);
 
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -483,9 +495,10 @@ export class Game {
       );
     };
 
+    const packetDt = this.slowMoTimer > 0 ? dt * 0.5 : dt;
     for (let i = this.packets.length - 1; i >= 0; i--) {
       const pkt = this.packets[i];
-      pkt.update(dt, this.width, this.height, spawnEnemyShot);
+      pkt.update(packetDt, this.width, this.height, spawnEnemyShot);
 
       // Reached right-side Cyber Firewall barrier
       if (pkt.x + pkt.radius >= this.width - 56 && pkt.alive) {
@@ -506,7 +519,8 @@ export class Game {
     }
 
     // Packet Scanning System: automatically scan yellow suspicious packets in range
-    const scanRange = 460;
+    const scanRange = this.scannerBoostTimer > 0 ? 720 : 460;
+    const scanRate = this.scannerBoostTimer > 0 ? 3.2 : 1.55;
     this.activeScanTarget = null;
     for (const pkt of this.packets) {
       pkt.beingScanned = false;
@@ -521,7 +535,7 @@ export class Game {
     if (this.activeScanTarget) {
       const target = this.activeScanTarget;
       target.beingScanned = true;
-      target.scanProgress = Math.min(1, target.scanProgress + dt * 1.55);
+      target.scanProgress = Math.min(1, target.scanProgress + dt * scanRate);
       if (target.scanProgress >= 1) {
         const result = target.completeScan();
         if (result === "safe") {

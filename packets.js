@@ -40,10 +40,11 @@ export class Projectile {
 }
 
 const POWERUP_TYPES = [
-  { kind: "shield", label: "SHD", color: "#00ff9d" },
-  { kind: "overdrive", label: "OVR", color: "#00ff9d" },
-  { kind: "emp", label: "EMP", color: "#00ff9d" },
-  { kind: "score", label: "2x", color: "#00ff9d" },
+  { kind: "slowmo", label: "SLW", symbol: "⏱", color: "#38bdf8" },
+  { kind: "shield", label: "SHD", symbol: "⛨", color: "#00ff9d" },
+  { kind: "scanner", label: "SCN", symbol: "◎", color: "#00ffea" },
+  { kind: "score", label: "2x", symbol: "★", color: "#ffd400" },
+  { kind: "energy", label: "ENG", symbol: "⚡", color: "#b84dff" },
 ];
 
 export class Packet {
@@ -109,9 +110,9 @@ export class Packet {
         this.type = "powerup";
         const chosen = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
         this.powerKind = chosen.kind;
-        this.symbol = "★";
+        this.symbol = chosen.symbol;
         this.label = chosen.label;
-        this.color = "#00ff9d";
+        this.color = chosen.color;
         this.radius = 20;
         this.hp = 1;
         this.maxHp = 1;
