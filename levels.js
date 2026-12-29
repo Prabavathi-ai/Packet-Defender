@@ -106,13 +106,27 @@ export const LEVELS = [
   {
     id: 5,
     code: "SECTOR 05",
-    name: "Zero-Day Breach",
+    name: "Network Collapse",
     theme: "#ff4f9a",
     duration: 62,
-    spawnInterval: 0.68,
-    minSpawnInterval: 0.4,
-    speedScale: 1.38,
+    spawnInterval: 0.66,
+    minSpawnInterval: 0.38,
+    speedScale: 1.45,
     bossCount: 1,
+    quadLanes: true,
+    waves: [
+      { at: 0, label: "ALERT: 4-LANE BREACH" },
+      { at: 20, label: "NETWORK INSTABILITY RISING" },
+      { at: 40, label: "CRITICAL COLLAPSE IMMINENT" },
+    ],
+    movingHazards: [
+      { x: 460, baseY: 220, amp: 110, speed: 3.0, radius: 20, label: "ERR" },
+      { x: 760, baseY: 480, amp: 110, speed: 3.3, radius: 20, label: "ERR" },
+    ],
+    firewallGates: [
+      { x: 580, y: 240, height: 100, speed: 2.5 },
+      { x: 580, y: 480, height: 100, speed: 2.8 },
+    ],
     weights: {
       safe: 0.14,
       malware: 0.22,

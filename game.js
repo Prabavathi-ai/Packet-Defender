@@ -713,6 +713,38 @@ export class Game {
       ctx.restore();
     }
 
+    // Quad-lane damaged network overlay for Level 5: Network Collapse
+    if (this.currentLevel.quadLanes) {
+      ctx.save();
+      const laneYs = [150, 290, 430, 570];
+      laneYs.forEach((ly, idx) => {
+        ctx.fillStyle = idx % 2 === 0 ? "rgba(255, 79, 154, 0.05)" : "rgba(184, 77, 255, 0.05)";
+        ctx.fillRect(52, ly - 44, this.width - 114, 88);
+        ctx.strokeStyle = "rgba(255, 79, 154, 0.28)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.moveTo(52, ly - 44);
+        ctx.lineTo(this.width - 62, ly - 44);
+        ctx.moveTo(52, ly + 44);
+        ctx.lineTo(this.width - 62, ly + 44);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "700 9px ui-monospace, Consolas, monospace";
+        ctx.fillStyle = "#ff4f9a";
+        ctx.textAlign = "left";
+        ctx.fillText(`LANE ${String.fromCharCode(65 + idx)}`, 68, ly - 29);
+      });
+
+      const warnAlpha = 0.4 + Math.sin(this.elapsed * 6.5) * 0.3;
+      ctx.globalAlpha = warnAlpha;
+      ctx.fillStyle = "#ff3864";
+      ctx.font = "700 11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("⚠ CRITICAL: NETWORK COLLAPSE", this.width / 2, 86);
+      ctx.restore();
+    }
+
     // Animated laser firewall gates
     if (this.currentLevel.firewallGates) {
       for (const gate of this.currentLevel.firewallGates) {
