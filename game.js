@@ -95,6 +95,7 @@ export class Game {
     this.state = "MENU"; // MENU | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER | VICTORY
     this.currentLevel = LEVELS[0];
     this.unlockedLevel = this.loadProgress();
+    this.achievements = this.loadAchievements();
     this.settings = {
       screenShake: true,
       particles: true,
@@ -152,6 +153,26 @@ export class Game {
         // Ignore storage errors
       }
     }
+  }
+
+  loadAchievements() {
+    try {
+      return new Set(JSON.parse(localStorage.getItem("pd_achievements") || "[]"));
+    } catch {
+      return new Set();
+    }
+  }
+
+  unlockAchievement(id, title) {
+    if (this.achievements.has(id)) return;
+    this.achievements.add(id);
+    try {
+      localStorage.setItem("pd_achievements", JSON.stringify([...this.achievements]));
+    } catch {
+      // Ignore storage errors
+    }
+    this.sfx.powerup();
+    this.effects.spawnPopup(this.width / 2, 152, `★ ACHIEVEMENT: ${title}`, "#ffd400", 17);
   }
 
   startLoop() {
@@ -289,6 +310,19 @@ export class Game {
       this.combo = Math.min(8, this.combo + 1);
       this.comboTimer = 2.6;
       this.effects.spawnPopup(pkt.x, pkt.y, `+${pts}`, pkt.color, 15);
+
+      // Animated combo streak milestones
+      if (this.combo === 3) {
+        this.effects.spawnPopup(this.player.x, this.player.y - 46, "x3 STREAK!", "#00f0ff", 15);
+      } else if (this.combo === 5) {
+        this.effects.spawnPopup(this.player.x, this.player.y - 46, "x5 UNSTOPPABLE!", "#ffb800", 16);
+      } else if (this.combo === 8) {
+        this.effects.spawnPopup(this.player.x, this.player.y - 46, "x8 CYBER GODLIKE!", "#ff2ebd", 17);
+      }
+
+      if (this.destroyedCount >= 10) {
+        this.unlockAchievement("malware_hunter", "MALWARE HUNTER");
+      }
 
       // Trojan splits into two fast malware shards
       if (pkt.type === "trojan" && !fromEmp) {
@@ -509,6 +543,9 @@ export class Game {
           this.score += pts;
           this.sfx.safe();
           this.effects.spawnPopup(this.width - 96, pkt.y, `SAFE +${pts}`, "#00ff9d", 14);
+          if (this.safeSaved >= 8) {
+            this.unlockAchievement("data_protector", "DATA PROTECTOR");
+          }
         } else if (pkt.isHostile) {
           this.escapedHarmful += 1;
           this.damageCore(pkt.damage, this.width - 68, pkt.y, pkt.color);
@@ -652,7 +689,11 @@ export class Game {
     const darkCoreDefeated =
       this.currentLevel.darkCore && this.bossesSpawned >= 1 && !activeBoss;
     if (darkCoreDefeated || (this.elapsed >= this.currentLevel.duration && !activeBoss)) {
+      if (this.escapedHarmful === 0 && this.incorrectInterceptions === 0) {
+        this.unlockAchievement("perfect_defender", "PERFECT DEFENDER");
+      }
       if (this.currentLevel.id >= LEVELS.length) {
+        this.unlockAchievement("cyber_master", "CYBER MASTER");
         this.state = "VICTORY";
       } else {
         this.saveProgress(this.currentLevel.id + 1);
