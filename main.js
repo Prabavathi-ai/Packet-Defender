@@ -33,6 +33,8 @@ const deploySelectedBtn = document.getElementById("deploySelectedBtn");
 
 // Settings controls
 const toggleSfxSetting = document.getElementById("toggleSfxSetting");
+const sfxVolumeSlider = document.getElementById("sfxVolumeSlider");
+const musicVolumeSlider = document.getElementById("musicVolumeSlider");
 const toggleShakeSetting = document.getElementById("toggleShakeSetting");
 const toggleParticlesSetting = document.getElementById("toggleParticlesSetting");
 const resetProgressBtn = document.getElementById("resetProgressBtn");
@@ -202,6 +204,14 @@ toggleSfxSetting.addEventListener("click", () => {
   game.toggleMute();
   syncAudioUI();
   game.sfx.uiClick();
+});
+
+sfxVolumeSlider.addEventListener("input", () => {
+  game.sfx.setSfxVolume(Number(sfxVolumeSlider.value) / 100);
+});
+
+musicVolumeSlider.addEventListener("input", () => {
+  game.sfx.setMusicVolume(Number(musicVolumeSlider.value) / 100);
 });
 
 toggleShakeSetting.addEventListener("click", () => {

@@ -185,9 +185,19 @@
               <div class="setting-row">
                 <div>
                   <strong>SOUND EFFECTS (SFX)</strong>
-                  <span>Procedural laser, explosion &amp; UI audio</span>
+                  <span>Laser, interception, scan &amp; UI volume</span>
                 </div>
-                <button id="toggleSfxSetting" class="toggle-pill on" type="button">ON</button>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <input id="sfxVolumeSlider" type="range" min="0" max="100" value="75" aria-label="SFX volume" style="width:90px;accent-color:#00f0ff;" />
+                  <button id="toggleSfxSetting" class="toggle-pill on" type="button">ON</button>
+                </div>
+              </div>
+              <div class="setting-row">
+                <div>
+                  <strong>AMBIENT MUSIC</strong>
+                  <span>Background cyber synth pulse volume</span>
+                </div>
+                <input id="musicVolumeSlider" type="range" min="0" max="100" value="40" aria-label="Music volume" style="width:110px;accent-color:#b84dff;" />
               </div>
               <div class="setting-row">
                 <div>

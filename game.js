@@ -9,6 +9,11 @@ class SoundFX {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.sfxVolume = 0.75;
+    this.musicVolume = 0.4;
+    this.lastSpawnSound = 0;
+    this.musicOsc = null;
+    this.musicGain = null;
   }
 
   ensureContext() {
@@ -23,11 +28,50 @@ class SoundFX {
 
   toggleMute() {
     this.muted = !this.muted;
+    this.updateMusicGain();
     return this.muted;
   }
 
+  setSfxVolume(val) {
+    this.sfxVolume = Math.max(0, Math.min(1, val));
+  }
+
+  setMusicVolume(val) {
+    this.musicVolume = Math.max(0, Math.min(1, val));
+    this.updateMusicGain();
+  }
+
+  ensureMusic() {
+    if (this.musicOsc || this.muted || this.musicVolume <= 0) return;
+    this.ensureContext();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
+    const gain = this.ctx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.value = 55; // Subtle deep cyber drone (A1)
+    filter.type = "lowpass";
+    filter.frequency.value = 180;
+    gain.gain.value = this.musicVolume * 0.04;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    this.musicOsc = osc;
+    this.musicGain = gain;
+  }
+
+  updateMusicGain() {
+    if (this.musicGain && this.ctx) {
+      const target = this.muted ? 0 : this.musicVolume * 0.04;
+      this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
+    } else if (!this.muted && this.musicVolume > 0) {
+      this.ensureMusic();
+    }
+  }
+
   beep(freq, endFreq, duration, type = "square", volume = 0.06) {
-    if (this.muted) return;
+    if (this.muted || this.sfxVolume <= 0) return;
     this.ensureContext();
     if (!this.ctx) return;
 
@@ -38,7 +82,8 @@ class SoundFX {
     osc.frequency.setValueAtTime(freq, now);
     osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
 
-    gain.gain.setValueAtTime(volume, now);
+    const scaledVol = Math.max(0.0001, volume * this.sfxVolume);
+    gain.gain.setValueAtTime(scaledVol, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
     osc.connect(gain);
@@ -47,36 +92,61 @@ class SoundFX {
     osc.stop(now + duration);
   }
 
+  spawn() {
+    const now = performance.now();
+    if (now - this.lastSpawnSound < 180) return; // Rate-limit to avoid repetition
+    this.lastSpawnSound = now;
+    const base = 300 + Math.random() * 140;
+    this.beep(base, base * 1.15, 0.04, "sine", 0.015);
+  }
+
   shoot() {
-    this.beep(680, 260, 0.07, "triangle", 0.04);
+    const jitter = (Math.random() - 0.5) * 80;
+    this.beep(660 + jitter, 250, 0.065, "triangle", 0.038);
   }
 
   explode() {
-    this.beep(200, 48, 0.16, "sawtooth", 0.07);
+    const jitter = (Math.random() - 0.5) * 40;
+    this.beep(200 + jitter, 46, 0.15, "sawtooth", 0.065);
   }
 
   hit() {
-    this.beep(140, 55, 0.22, "sawtooth", 0.09);
+    this.beep(135, 52, 0.22, "sawtooth", 0.085);
   }
 
   safe() {
-    this.beep(520, 880, 0.12, "sine", 0.05);
+    this.beep(520, 880, 0.12, "sine", 0.048);
+  }
+
+  scanComplete() {
+    this.beep(620, 980, 0.1, "sine", 0.045);
   }
 
   powerup() {
-    this.beep(440, 1040, 0.2, "triangle", 0.07);
+    this.beep(440, 880, 0.12, "triangle", 0.065);
+    setTimeout(() => this.beep(660, 1180, 0.14, "sine", 0.06), 70);
   }
 
   emp() {
-    this.beep(320, 40, 0.45, "sine", 0.12);
+    this.beep(320, 40, 0.45, "sine", 0.11);
   }
 
   shield() {
-    this.beep(420, 920, 0.14, "triangle", 0.07);
+    this.beep(420, 920, 0.13, "triangle", 0.06);
+  }
+
+  bossAttack() {
+    this.beep(180, 68, 0.24, "square", 0.065);
+  }
+
+  levelComplete() {
+    this.beep(523, 659, 0.16, "triangle", 0.075);
+    setTimeout(() => this.beep(659, 784, 0.18, "triangle", 0.075), 110);
+    setTimeout(() => this.beep(784, 1046, 0.28, "sine", 0.08), 220);
   }
 
   uiClick() {
-    this.beep(780, 1020, 0.055, "sine", 0.035);
+    this.beep(780, 1020, 0.05, "sine", 0.035);
   }
 }
 
