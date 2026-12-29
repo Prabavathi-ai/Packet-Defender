@@ -178,6 +178,7 @@ export class Game {
     this.elapsed = 0;
     this.spawnTimer = 0.6;
     this.laneTimers = [0.5, 0.95];
+    this.lastWaveIndex = -1;
     this.bossesSpawned = 0;
     this.destroyedCount = 0;
     this.safeSaved = 0;
@@ -391,6 +392,18 @@ export class Game {
     if (this.state !== "PLAYING") return;
 
     this.elapsed += dt;
+
+    // Trigger wave notification popups for multi-wave sectors (e.g. Level 4: Malware Storm)
+    if (this.currentLevel.waves) {
+      for (let i = 0; i < this.currentLevel.waves.length; i++) {
+        const w = this.currentLevel.waves[i];
+        if (this.elapsed >= w.at && i > this.lastWaveIndex) {
+          this.lastWaveIndex = i;
+          this.effects.spawnPopup(this.width / 2, 118, w.label, this.currentLevel.theme, 18);
+          this.effects.addShake(5, 0.2);
+        }
+      }
+    }
 
     // Smooth animated HUD values
     if (this.displayScore !== this.score) {
