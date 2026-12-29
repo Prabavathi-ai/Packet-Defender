@@ -257,6 +257,7 @@ window.addEventListener("keydown", (e) => {
   if (key === "arrowup" || key === "w") game.input.up = true;
   if (key === "arrowdown" || key === "s") game.input.down = true;
   if (key === " ") game.input.fire = true;
+  if (key === "f" || key === "q") game.triggerShield();
   if (key === "e" || key === "shift") game.triggerEmp();
   if (key === "p" || key === "escape") game.togglePause();
   if (key === "m") {
@@ -283,12 +284,18 @@ function mapPointerToCanvas(clientX, clientY) {
   };
 }
 
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
 canvas.addEventListener("pointerdown", (e) => {
   const pt = mapPointerToCanvas(e.clientX, e.clientY);
   game.pointer.active = true;
-  game.pointer.down = true;
   game.pointer.x = pt.x;
   game.pointer.y = pt.y;
+  if (e.button === 2) {
+    game.triggerShield();
+  } else {
+    game.pointer.down = true;
+  }
 });
 
 canvas.addEventListener("pointermove", (e) => {

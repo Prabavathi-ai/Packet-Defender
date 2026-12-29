@@ -71,6 +71,10 @@ class SoundFX {
     this.beep(320, 40, 0.45, "sine", 0.12);
   }
 
+  shield() {
+    this.beep(420, 920, 0.14, "triangle", 0.07);
+  }
+
   uiClick() {
     this.beep(780, 1020, 0.055, "sine", 0.035);
   }
@@ -203,6 +207,14 @@ export class Game {
 
   toggleMute() {
     return this.sfx.toggleMute();
+  }
+
+  triggerShield() {
+    if (this.state !== "PLAYING") return;
+    if (!this.player.activateShield()) return;
+    this.sfx.shield();
+    this.effects.spawnShockwave(this.player.x, this.player.y, "#00f0ff", 95);
+    this.effects.spawnPopup(this.player.x, this.player.y - 38, "SHIELD UP", "#00ffea", 13);
   }
 
   triggerEmp() {
@@ -426,11 +438,11 @@ export class Game {
       if (!pkt.alive) this.packets.splice(i, 1);
     }
 
-    // Collisions: Player projectiles vs packets
+    // Collisions: Player projectiles vs packets (phase safely through blue SAFE packets!)
     for (const proj of this.projectiles) {
       if (!proj.fromPlayer || !proj.alive) continue;
       for (const pkt of this.packets) {
-        if (!pkt.alive) continue;
+        if (!pkt.alive || pkt.type === "safe") continue;
         const dist = Math.hypot(proj.x - pkt.x, proj.y - pkt.y);
         if (dist <= pkt.radius + proj.radius + 3) {
           proj.alive = false;
@@ -439,6 +451,33 @@ export class Game {
             this.handlePacketDestroyed(pkt);
           }
           break;
+        }
+      }
+    }
+
+    // Active Aegis Shield Interception: blocks hostile packets, lets SAFE blue packets pass!
+    if (this.player.isShieldActive) {
+      for (const pkt of this.packets) {
+        if (!pkt.alive) continue;
+        const dist = Math.hypot(this.player.x - pkt.x, this.player.y - pkt.y);
+        if (dist <= this.player.shieldRadius + pkt.radius) {
+          if (pkt.type === "safe") {
+            // Safe blue packets ALWAYS pass through untouched
+            continue;
+          }
+          if (pkt.type === "powerup") {
+            pkt.alive = false;
+            this.applyPowerup(pkt);
+            continue;
+          }
+          if (pkt.isHostile) {
+            pkt.alive = false;
+            this.effects.spawnSparks(pkt.x, pkt.y, "#00ffea", 12);
+            this.effects.spawnShockwave(pkt.x, pkt.y, "#00f0ff", 68);
+            this.effects.addShake(4, 0.12);
+            this.effects.spawnPopup(pkt.x, pkt.y - 16, "INTERCEPT!", "#00ffea", 14);
+            this.handlePacketDestroyed(pkt);
+          }
         }
       }
     }

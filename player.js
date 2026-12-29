@@ -34,6 +34,12 @@ export class Player {
     this.scoreBoostTimer = 0;
     this.empCharge = 100; // Starts ready
 
+    // Active Aegis Intercept Shield
+    this.shieldActiveTimer = 0;
+    this.shieldCooldown = 0;
+    this.shieldRadius = 56;
+    this.shieldFlare = 0;
+
     // Animations & reactions
     this.animTime = 0;
     this.activationTimer = 0.85; // Boot-up animation when deploying
@@ -48,11 +54,26 @@ export class Player {
     this.recoilX = 12;
   }
 
+  activateShield() {
+    if (this.shieldCooldown > 0) return false;
+    this.shieldActiveTimer = 0.75;
+    this.shieldCooldown = 0.9;
+    this.shieldFlare = 0.25;
+    return true;
+  }
+
+  get isShieldActive() {
+    return this.shieldActiveTimer > 0;
+  }
+
   update(dt, input, pointerTarget) {
     this.animTime += dt;
     if (this.activationTimer > 0) this.activationTimer = Math.max(0, this.activationTimer - dt);
     if (this.damageFlash > 0) this.damageFlash = Math.max(0, this.damageFlash - dt);
     if (this.muzzleFlash > 0) this.muzzleFlash = Math.max(0, this.muzzleFlash - dt);
+    if (this.shieldActiveTimer > 0) this.shieldActiveTimer = Math.max(0, this.shieldActiveTimer - dt);
+    if (this.shieldCooldown > 0) this.shieldCooldown = Math.max(0, this.shieldCooldown - dt);
+    if (this.shieldFlare > 0) this.shieldFlare = Math.max(0, this.shieldFlare - dt);
     if (this.fireTimer > 0) this.fireTimer = Math.max(0, this.fireTimer - dt);
     if (this.overdriveTimer > 0) this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
     if (this.scoreBoostTimer > 0) this.scoreBoostTimer = Math.max(0, this.scoreBoostTimer - dt);
@@ -196,16 +217,37 @@ export class Player {
     // 1. Animated Glowing Outer Shield Arcs
     ctx.save();
     ctx.shadowColor = primary;
-    ctx.shadowBlur = 16;
-    ctx.strokeStyle = primary;
-    ctx.lineWidth = isDamaged ? 3.5 : 2.2;
-    ctx.globalAlpha = isDamaged ? 0.95 : 0.65;
+    ctx.shadowBlur = this.isShieldActive ? 28 : 16;
+    ctx.strokeStyle = this.isShieldActive ? "#00ffea" : primary;
+    ctx.lineWidth = this.isShieldActive ? 4.5 : isDamaged ? 3.5 : 2.2;
+    ctx.globalAlpha = this.isShieldActive ? 0.95 : isDamaged ? 0.95 : 0.65;
 
     // Front shield arc (left-facing)
     ctx.rotate(Math.sin(this.animTime * 2) * 0.08);
     ctx.beginPath();
     ctx.arc(0, 0, this.radius + 11, Math.PI * 0.62, Math.PI * 1.38);
     ctx.stroke();
+
+    // Active Aegis Intercept Barrier (bright expanding energy dome)
+    if (this.isShieldActive) {
+      const sRatio = this.shieldActiveTimer / 0.75;
+      const domeR = this.shieldRadius + (1 - sRatio) * 6;
+      const domeGrad = ctx.createRadialGradient(0, 0, this.radius * 0.5, 0, 0, domeR);
+      domeGrad.addColorStop(0, "rgba(0, 255, 234, 0.04)");
+      domeGrad.addColorStop(0.75, "rgba(0, 240, 255, 0.22)");
+      domeGrad.addColorStop(1, "rgba(0, 255, 234, 0.5)");
+      ctx.fillStyle = domeGrad;
+      ctx.beginPath();
+      ctx.arc(0, 0, domeR, Math.PI * 0.45, Math.PI * 1.55);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, domeR, Math.PI * 0.45, Math.PI * 1.55);
+      ctx.stroke();
+    }
 
     // Counter-rotating purple energy segments
     ctx.strokeStyle = secondary;
