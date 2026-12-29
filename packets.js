@@ -52,6 +52,8 @@ export class Packet {
     this.x = x;
     this.y = y;
     this.baseY = y;
+    this.vy = opts.vy || 0;
+    this.pattern = opts.pattern || null;
     this.time = Math.random() * Math.PI * 2;
     this.alive = true;
     this.isSplitChild = Boolean(opts.isSplitChild);
@@ -187,19 +189,36 @@ export class Packet {
       if (this.trail[i].life <= 0) this.trail.splice(i, 1);
     }
 
-    if (this.type === "safe") {
+    const minY = 84 + this.radius;
+    const maxY = height - 42 - this.radius;
+
+    if (this.pattern === "diagonal") {
+      this.x += this.speed * dt;
+      this.y += this.vy * dt;
+      if (this.y < minY) {
+        this.y = minY;
+        this.vy = Math.abs(this.vy);
+      } else if (this.y > maxY) {
+        this.y = maxY;
+        this.vy = -Math.abs(this.vy);
+      }
+    } else if (this.pattern === "zigzag") {
+      this.x += this.speed * dt;
+      const tri = (2 / Math.PI) * Math.asin(Math.sin(this.time * 3.1));
+      this.y = Math.max(minY, Math.min(maxY, this.baseY + tri * 52));
+    } else if (this.type === "safe") {
       // Smooth gentle sine glide
       this.x += this.speed * dt;
-      this.y = this.baseY + Math.sin(this.time * this.glideFreq) * this.glideAmp;
+      this.y = Math.max(minY, Math.min(maxY, this.baseY + Math.sin(this.time * this.glideFreq) * this.glideAmp));
     } else if (this.type === "phishing") {
       // Suspicious sinusoidal vertical weaving
       this.x += this.speed * dt;
       this.y = this.baseY + Math.sin(this.time * this.waveFreq) * this.waveAmp;
-      this.y = Math.max(88 + this.radius, Math.min(height - 46 - this.radius, this.y));
+      this.y = Math.max(minY, Math.min(maxY, this.y));
     } else if (this.type === "powerup") {
       // Gentle bobbing crystal drift
       this.x += this.speed * dt;
-      this.y = this.baseY + Math.sin(this.time * 3.4) * 14;
+      this.y = Math.max(minY, Math.min(maxY, this.baseY + Math.sin(this.time * 3.4) * 14));
     } else if (this.type === "ransomware") {
       // Hover near the left-mid siege zone while strafing vertically and firing rightward
       const targetX = 240;
@@ -209,7 +228,7 @@ export class Packet {
         this.x += Math.sin(this.time * 1.6) * 18 * dt;
       }
       this.y += this.vy * dt;
-      if (this.y < this.radius + 88 || this.y > height - this.radius - 46) {
+      if (this.y < minY || this.y > maxY) {
         this.vy *= -1;
       }
       this.fireCooldown -= dt;
@@ -219,6 +238,10 @@ export class Packet {
       }
     } else {
       this.x += this.speed * dt;
+      if (this.vy !== 0) {
+        this.y += this.vy * dt;
+        if (this.y < minY || this.y > maxY) this.vy *= -1;
+      }
     }
 
     if (this.x - this.radius > width + 20) {

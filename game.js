@@ -297,25 +297,65 @@ export class Game {
 
   spawnWavePacket() {
     const lvl = this.currentLevel;
-    const minY = 96;
-    const maxY = this.height - 56;
-    const y = minY + Math.random() * (maxY - minY);
+    // Three network entry points aligned with the left Ingress Portal rings
+    const entryNodes = [150, this.height / 2, this.height - 130];
+    const pickEntry = () => entryNodes[Math.floor(Math.random() * entryNodes.length)];
 
-    // Spawn boss on levels 5 and 6 at scheduled times from the left Ingress Portal
+    // Spawn boss on levels 5 and 6 at scheduled times from the center Ingress node
     if (
       lvl.bossCount > 0 &&
       this.bossesSpawned < lvl.bossCount &&
       this.elapsed > (lvl.duration / (lvl.bossCount + 1)) * (this.bossesSpawned + 1)
     ) {
       this.bossesSpawned += 1;
-      this.packets.push(new Packet("ransomware", 20, this.height / 2, lvl.speedScale));
+      this.packets.push(new Packet("ransomware", 24, this.height / 2, lvl.speedScale));
       this.effects.spawnPopup(this.width / 2, 110, "WARNING: RANSOMWARE NODE", "#ff2ebd", 20);
       this.effects.addShake(7, 0.3);
       return;
     }
 
+    const roll = Math.random();
+    if (lvl.id >= 2 && roll < 0.16) {
+      // Pattern 1: Twin Flank (top & bottom entry nodes)
+      const type = pickPacketType(lvl.weights);
+      this.packets.push(
+        new Packet(type, 36, entryNodes[0], lvl.speedScale),
+        new Packet(type, 36, entryNodes[2], lvl.speedScale)
+      );
+      return;
+    }
+
+    if (lvl.id >= 3 && roll < 0.32) {
+      // Pattern 2: Diagonal Cross across network lanes
+      this.packets.push(
+        new Packet("malware", 36, entryNodes[0], lvl.speedScale, { pattern: "diagonal", vy: 75 }),
+        new Packet("malware", 36, entryNodes[2], lvl.speedScale, { pattern: "diagonal", vy: -75 })
+      );
+      return;
+    }
+
+    if (lvl.id >= 4 && roll < 0.48) {
+      // Pattern 3: DDoS Micro-Burst from a single entry node
+      const y = pickEntry();
+      for (let i = 0; i < 3; i++) {
+        this.packets.push(
+          new Packet("ddos", 20 - i * 44, y + (i - 1) * 18, lvl.speedScale, { pattern: "zigzag" })
+        );
+      }
+      return;
+    }
+
+    // Default: Single packet with occasional diagonal or zigzag motion
     const type = pickPacketType(lvl.weights);
-    this.packets.push(new Packet(type, 36, y, lvl.speedScale));
+    const y = pickEntry();
+    const pattern =
+      type === "malware" && Math.random() < 0.35
+        ? Math.random() < 0.5
+          ? "diagonal"
+          : "zigzag"
+        : null;
+    const vy = pattern === "diagonal" ? (Math.random() < 0.5 ? 65 : -65) : 0;
+    this.packets.push(new Packet(type, 36, y, lvl.speedScale, { pattern, vy }));
   }
 
   update(dt) {
