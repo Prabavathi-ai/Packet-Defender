@@ -331,7 +331,21 @@ export class Game {
     const pickEntry = () => entryNodes[Math.floor(Math.random() * entryNodes.length)];
 
     // Spawn boss on levels 5 and 6 at scheduled times from the center Ingress node
+    if (lvl.darkCore && this.bossesSpawned < 1 && this.elapsed > 1.5) {
+      this.bossesSpawned += 1;
+      const boss = new Packet("ransomware", 18, this.height / 2, lvl.speedScale);
+      boss.hp = 36;
+      boss.maxHp = 36;
+      boss.label = "DARK CORE";
+      boss.radius = 46;
+      this.packets.push(boss);
+      this.effects.spawnPopup(this.width / 2, 128, "⚠ BOSS: DARK CORE", "#ff2ebd", 24);
+      this.effects.addShake(9, 0.4);
+      return;
+    }
+
     if (
+      !lvl.darkCore &&
       lvl.bossCount > 0 &&
       this.bossesSpawned < lvl.bossCount &&
       this.elapsed > (lvl.duration / (lvl.bossCount + 1)) * (this.bossesSpawned + 1)
@@ -523,6 +537,15 @@ export class Game {
           this.effects.spawnPopup(target.x, target.y - 22, "SCAN: MALWARE ✕", "#ff3864", 13);
           this.effects.spawnSparks(target.x, target.y, "#ff3864", 8);
         }
+        // Scanning a suspicious packet weakens DARK CORE in Level 6
+        const boss = this.packets.find((p) => p.type === "ransomware" && p.alive);
+        if (boss) {
+          if (boss.takeDamage(2)) {
+            this.handlePacketDestroyed(boss);
+          } else {
+            this.effects.spawnPopup(boss.x, boss.y - 52, "CORE WEAKENED -2", "#00ffea", 12);
+          }
+        }
         this.activeScanTarget = null;
       }
     }
@@ -610,9 +633,11 @@ export class Game {
       }
     }
 
-    // Check sector completion
-    const bossesLeft = this.packets.some((p) => p.type === "ransomware");
-    if (this.elapsed >= this.currentLevel.duration && !bossesLeft) {
+    // Check sector completion (Level 6 DARK CORE victory triggers immediately when boss is defeated)
+    const activeBoss = this.packets.find((p) => p.type === "ransomware");
+    const darkCoreDefeated =
+      this.currentLevel.darkCore && this.bossesSpawned >= 1 && !activeBoss;
+    if (darkCoreDefeated || (this.elapsed >= this.currentLevel.duration && !activeBoss)) {
       if (this.currentLevel.id >= LEVELS.length) {
         this.state = "VICTORY";
       } else {
