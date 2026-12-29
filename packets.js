@@ -1,4 +1,4 @@
-// packets.js - Packets, threats, powerups, and projectiles
+// packets.js - Visually distinct packets, threats, powerups, and projectiles
 
 export class Projectile {
   constructor(x, y, vx, vy, { fromPlayer = true, damage = 1, color = "#00f0ff", radius = 5 } = {}) {
@@ -41,9 +41,9 @@ export class Projectile {
 
 const POWERUP_TYPES = [
   { kind: "shield", label: "SHD", color: "#00ff9d" },
-  { kind: "overdrive", label: "OVR", color: "#ffb800" },
-  { kind: "emp", label: "EMP", color: "#00f0ff" },
-  { kind: "score", label: "x2", color: "#b84dff" },
+  { kind: "overdrive", label: "OVR", color: "#00ff9d" },
+  { kind: "emp", label: "EMP", color: "#00ff9d" },
+  { kind: "score", label: "2x", color: "#00ff9d" },
 ];
 
 export class Packet {
@@ -57,50 +57,82 @@ export class Packet {
     this.isSplitChild = Boolean(opts.isSplitChild);
     this.hitFlash = 0;
 
+    // Motion & glowing particle trail history
+    this.trail = [];
+    this.trailTimer = 0;
+
     switch (type) {
+      // 1. BLUE — SAFE DATA (Diamond / Shield)
       case "safe":
-        this.radius = 18;
+        this.radius = 20;
         this.hp = 1;
         this.maxHp = 1;
         this.speed = 115 * speedScale;
-        this.color = "#00ff9d";
+        this.color = "#00d4ff";
         this.score = 120;
         this.damage = 0;
-        this.label = "OK";
+        this.symbol = "✓";
+        this.label = "SAFE";
+        this.glideAmp = 10 + Math.random() * 6;
+        this.glideFreq = 2.0;
         break;
 
+      // 2. YELLOW — SUSPICIOUS DATA (Warning Triangle)
       case "phishing":
-        this.radius = 19;
+      case "suspicious":
+        this.type = "phishing";
+        this.radius = 21;
         this.hp = 1;
         this.maxHp = 1;
-        this.speed = 125 * speedScale;
-        this.color = "#ffb800";
+        this.speed = 122 * speedScale;
+        this.color = "#ffd400";
         this.score = 160;
         this.damage = 14;
-        this.label = "PHISH";
-        this.waveAmp = 58 + Math.random() * 28;
-        this.waveFreq = 2.6 + Math.random() * 1.1;
+        this.symbol = "!";
+        this.label = "SUSP";
+        this.waveAmp = 54 + Math.random() * 26;
+        this.waveFreq = 2.5 + Math.random() * 1.0;
         break;
 
+      // 3. GREEN — BONUS DATA (Hexagon / Crystal)
+      case "powerup":
+      case "bonus": {
+        this.type = "powerup";
+        const chosen = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+        this.powerKind = chosen.kind;
+        this.symbol = "★";
+        this.label = chosen.label;
+        this.color = "#00ff9d";
+        this.radius = 20;
+        this.hp = 1;
+        this.maxHp = 1;
+        this.speed = 112 * speedScale;
+        this.score = 180;
+        this.damage = 0;
+        break;
+      }
+
       case "trojan":
-        this.radius = 25;
+        this.radius = 26;
         this.hp = 3;
         this.maxHp = 3;
         this.speed = 92 * speedScale;
         this.color = "#b84dff";
         this.score = 260;
         this.damage = 22;
+        this.symbol = "◈";
         this.label = "TRJ";
         break;
 
       case "ddos":
-        this.radius = 13;
+        this.radius = 14;
         this.hp = 1;
         this.maxHp = 1;
         this.speed = 215 * speedScale;
         this.color = "#ff7a00";
         this.score = 95;
         this.damage = 8;
+        this.symbol = "»";
         this.label = "DOS";
         break;
 
@@ -112,36 +144,25 @@ export class Packet {
         this.color = "#ff2ebd";
         this.score = 1200;
         this.damage = 35;
+        this.symbol = "☠";
         this.label = "BOSS";
         this.fireCooldown = 1.4;
         this.vy = (Math.random() < 0.5 ? -1 : 1) * 95;
         break;
 
-      case "powerup": {
-        const chosen = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
-        this.powerKind = chosen.kind;
-        this.label = chosen.label;
-        this.color = chosen.color;
-        this.radius = 18;
-        this.hp = 1;
-        this.maxHp = 1;
-        this.speed = 110;
-        this.score = 100;
-        this.damage = 0;
-        break;
-      }
-
+      // 4. RED — MALWARE (Spiked Hazard Polygon)
       case "malware":
       default:
         this.type = "malware";
-        this.radius = this.isSplitChild ? 14 : 20;
-        this.hp = this.isSplitChild ? 1 : 1;
-        this.maxHp = this.hp;
+        this.radius = this.isSplitChild ? 15 : 21;
+        this.hp = 1;
+        this.maxHp = 1;
         this.speed = (this.isSplitChild ? 185 : 138) * speedScale;
         this.color = "#ff3864";
         this.score = this.isSplitChild ? 80 : 100;
         this.damage = this.isSplitChild ? 8 : 12;
-        this.label = this.isSplitChild ? "!" : "MAL";
+        this.symbol = "✕";
+        this.label = this.isSplitChild ? "SHD" : "MAL";
         break;
     }
   }
@@ -154,10 +175,31 @@ export class Packet {
     this.time += dt;
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
 
-    if (this.type === "phishing") {
+    // Record glowing particle trail points smoothly
+    this.trailTimer += dt;
+    if (this.trailTimer >= 0.028) {
+      this.trailTimer = 0;
+      this.trail.push({ x: this.x, y: this.y, life: 0.28 });
+      if (this.trail.length > 9) this.trail.shift();
+    }
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      this.trail[i].life -= dt;
+      if (this.trail[i].life <= 0) this.trail.splice(i, 1);
+    }
+
+    if (this.type === "safe") {
+      // Smooth gentle sine glide
+      this.x += this.speed * dt;
+      this.y = this.baseY + Math.sin(this.time * this.glideFreq) * this.glideAmp;
+    } else if (this.type === "phishing") {
+      // Suspicious sinusoidal vertical weaving
       this.x += this.speed * dt;
       this.y = this.baseY + Math.sin(this.time * this.waveFreq) * this.waveAmp;
       this.y = Math.max(88 + this.radius, Math.min(height - 46 - this.radius, this.y));
+    } else if (this.type === "powerup") {
+      // Gentle bobbing crystal drift
+      this.x += this.speed * dt;
+      this.y = this.baseY + Math.sin(this.time * 3.4) * 14;
     } else if (this.type === "ransomware") {
       // Hover near the left-mid siege zone while strafing vertically and firing rightward
       const targetX = 240;
@@ -194,20 +236,41 @@ export class Packet {
     return false;
   }
 
+  drawTrail(ctx) {
+    if (this.trail.length === 0) return;
+    ctx.save();
+    for (let i = 0; i < this.trail.length; i++) {
+      const pt = this.trail[i];
+      const frac = Math.max(0, pt.life / 0.28);
+      ctx.globalAlpha = frac * 0.36;
+      ctx.fillStyle = this.color;
+      ctx.shadowColor = this.color;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, this.radius * (0.28 + frac * 0.38), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   draw(ctx) {
+    // Draw glowing particle trail behind packet
+    this.drawTrail(ctx);
+
     ctx.save();
     ctx.translate(this.x, this.y);
 
     const glowColor = this.hitFlash > 0 ? "#ffffff" : this.color;
     ctx.shadowColor = glowColor;
-    ctx.shadowBlur = this.type === "ransomware" ? 24 : 14;
+    ctx.shadowBlur = this.type === "ransomware" ? 24 : 15;
 
     if (this.type === "safe") {
-      // Glowing diamond data packet
-      ctx.rotate(Math.sin(this.time * 2) * 0.08);
-      ctx.fillStyle = "rgba(0, 255, 157, 0.16)";
+      // BLUE SAFE DATA: Rounded Diamond Shield
+      ctx.save();
+      ctx.rotate(Math.sin(this.time * 2.5) * 0.08);
+      ctx.fillStyle = "rgba(0, 212, 255, 0.18)";
       ctx.strokeStyle = glowColor;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
       ctx.moveTo(0, -this.radius);
       ctx.lineTo(this.radius, 0);
@@ -216,20 +279,67 @@ export class Packet {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-    } else if (this.type === "powerup") {
-      // Pulsing circular capsule
-      const pulse = 1 + Math.sin(this.time * 6) * 0.08;
-      ctx.scale(pulse, pulse);
-      ctx.fillStyle = "rgba(6, 14, 30, 0.9)";
+      ctx.restore();
+    } else if (this.type === "malware") {
+      // RED MALWARE: Spiked Hazard Star Polygon
+      ctx.save();
+      ctx.rotate(this.time * 1.9);
+      ctx.fillStyle = this.hitFlash > 0 ? "rgba(255,255,255,0.5)" : "rgba(255, 56, 100, 0.24)";
       ctx.strokeStyle = glowColor;
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.4;
+      const spikes = 8;
       ctx.beginPath();
-      ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (Math.PI * i) / spikes;
+        const r = i % 2 === 0 ? this.radius : this.radius * 0.68;
+        const px = Math.cos(a) * r;
+        const py = Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
+    } else if (this.type === "powerup") {
+      // GREEN BONUS DATA: Pulsing Hexagon Crystal
+      ctx.save();
+      const pulse = 1 + Math.sin(this.time * 5.5) * 0.08;
+      ctx.scale(pulse, pulse);
+      ctx.fillStyle = "rgba(0, 255, 157, 0.2)";
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI / 3) * i - Math.PI / 6;
+        const px = Math.cos(a) * this.radius;
+        const py = Math.sin(a) * this.radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else if (this.type === "phishing") {
+      // YELLOW SUSPICIOUS DATA: Warning Triangle
+      ctx.save();
+      ctx.rotate(Math.sin(this.time * 4.2) * 0.14);
+      ctx.fillStyle = "rgba(255, 212, 0, 0.2)";
+      ctx.strokeStyle = glowColor;
+      ctx.lineWidth = 2.6;
+      const r = this.radius * 1.12;
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.96, r * 0.78);
+      ctx.lineTo(-r * 0.96, r * 0.78);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
     } else if (this.type === "ransomware") {
       // Heavy hexagonal boss node
-      ctx.fillStyle = this.hitFlash > 0 ? "rgba(255,255,255,0.45)" : "rgba(255, 46, 189, 0.2)";
+      ctx.fillStyle = this.hitFlash > 0 ? "rgba(255,255,255,0.45)" : "rgba(255, 46, 189, 0.22)";
       ctx.strokeStyle = glowColor;
       ctx.lineWidth = 4;
       ctx.beginPath();
@@ -269,7 +379,7 @@ export class Packet {
       ctx.fill();
       ctx.stroke();
 
-      // Small armor pip indicator
+      // Armor bar
       const bw = 34;
       ctx.shadowBlur = 0;
       ctx.fillStyle = "rgba(0,0,0,0.5)";
@@ -277,25 +387,31 @@ export class Packet {
       ctx.fillStyle = this.color;
       ctx.fillRect(-bw / 2, -this.radius - 10, bw * (this.hp / this.maxHp), 4);
     } else {
-      // Standard square/hex cyber packet (malware, phishing, ddos)
+      // DDoS fast diamond-chevron
       const r = this.radius;
-      ctx.rotate(this.type === "phishing" ? Math.sin(this.time * 4) * 0.22 : 0);
-      ctx.fillStyle = this.hitFlash > 0 ? "rgba(255,255,255,0.45)" : `${this.color}2e`;
+      ctx.fillStyle = `${this.color}30`;
       ctx.strokeStyle = glowColor;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.roundRect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8, 6);
+      ctx.roundRect(-r * 0.9, -r * 0.9, r * 1.8, r * 1.8, 5);
       ctx.fill();
       ctx.stroke();
     }
 
-    // Center label
+    // Center symbol (never relying on color alone!)
     ctx.shadowBlur = 0;
     ctx.fillStyle = this.hitFlash > 0 ? "#06101e" : "#ffffff";
-    ctx.font = `700 ${this.type === "ddos" ? 8 : this.type === "ransomware" ? 13 : 10}px ui-monospace, Consolas, monospace`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(this.label, 0, 1);
+    const symSize = this.type === "ransomware" ? 20 : this.type === "ddos" ? 11 : 13;
+    ctx.font = `800 ${symSize}px ui-monospace, Consolas, monospace`;
+    ctx.fillText(this.symbol, 0, this.type === "phishing" ? 2 : -1);
+
+    // Compact label badge underneath the packet for instant accessibility
+    ctx.font = "700 8px ui-monospace, Consolas, monospace";
+    ctx.fillStyle = this.color;
+    ctx.globalAlpha = 0.92;
+    ctx.fillText(this.label, 0, this.radius + 10);
 
     ctx.restore();
   }
