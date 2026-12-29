@@ -58,7 +58,25 @@ class SoundFX {
     gain.connect(this.ctx.destination);
     osc.start();
     this.musicOsc = osc;
+    this.musicFilter = filter;
     this.musicGain = gain;
+    this.musicMood = "menu";
+  }
+
+  setMusicMood(mood) {
+    if (this.musicMood === mood) return;
+    this.musicMood = mood;
+    if (!this.musicOsc || !this.musicFilter || !this.ctx) return;
+    const moods = {
+      menu: { freq: 55, cutoff: 180 },      // Calm futuristic ambient
+      gameplay: { freq: 65.4, cutoff: 280 }, // Steady cyber pulse
+      intense: { freq: 73.4, cutoff: 420 },  // Tense storm waves
+      boss: { freq: 49, cutoff: 540 },       // Ominous DARK CORE battle
+    };
+    const cfg = moods[mood] || moods.menu;
+    const now = this.ctx.currentTime;
+    this.musicOsc.frequency.setTargetAtTime(cfg.freq, now, 0.35);
+    this.musicFilter.frequency.setTargetAtTime(cfg.cutoff, now, 0.35);
   }
 
   updateMusicGain() {
@@ -357,6 +375,15 @@ export class Game {
   }
 
   notifyState() {
+    // Smoothly adapt ambient cyber music mood to current game state & sector
+    if (this.state === "MENU") {
+      this.sfx.setMusicMood("menu");
+    } else if (this.state === "PLAYING") {
+      if (this.currentLevel.darkCore) this.sfx.setMusicMood("boss");
+      else if (this.currentLevel.id >= 4) this.sfx.setMusicMood("intense");
+      else this.sfx.setMusicMood("gameplay");
+    }
+
     if (typeof this.callbacks.onStateChange === "function") {
       this.callbacks.onStateChange(this.state, {
         level: this.currentLevel,
