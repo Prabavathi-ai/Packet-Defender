@@ -20,6 +20,7 @@ const menuViews = {
 };
 
 const levelGrid = document.getElementById("levelGrid");
+const fullscreenBtn = document.getElementById("fullscreenBtn");
 const muteBtn = document.getElementById("muteBtn");
 const pauseBtn = document.getElementById("pauseBtn");
 
@@ -257,6 +258,18 @@ playAgainBtn.addEventListener("click", () => {
   game.startLevel(1, false);
 });
 victoryMenuBtn.addEventListener("click", () => game.goToMenu());
+
+fullscreenBtn.addEventListener("click", () => {
+  if (!document.fullscreenElement) {
+    document.getElementById("stageFrame").requestFullscreen?.().catch(() => {});
+  } else {
+    document.exitFullscreen?.().catch(() => {});
+  }
+});
+
+document.addEventListener("fullscreenchange", () => {
+  fullscreenBtn.textContent = document.fullscreenElement ? "EXIT" : "FULL";
+});
 
 pauseBtn.addEventListener("click", () => game.togglePause());
 muteBtn.addEventListener("click", () => {
