@@ -1,4 +1,4 @@
-// player.js - Cyber Guardian player craft, movement, weapons, and EMP Nova
+// player.js - Cyber Guardian futuristic defensive control station
 
 import { Projectile } from "./packets.js";
 
@@ -19,24 +19,49 @@ export class Player {
   reset() {
     this.x = this.width - 148;
     this.y = this.height / 2;
-    this.radius = 22;
-    this.speed = 500;
+    this.vx = 0;
+    this.vy = 0;
+    this.radius = 26;
+    this.maxSpeed = 540;
     this.tilt = 0;
+
     this.fireTimer = 0;
-    this.baseFireRate = 0.17;
+    this.baseFireRate = 0.16;
+    this.muzzleFlash = 0;
+    this.recoilX = 0;
+
     this.overdriveTimer = 0;
     this.scoreBoostTimer = 0;
-    this.empCharge = 100; // Starts ready!
+    this.empCharge = 100; // Starts ready
+
+    // Animations & reactions
+    this.animTime = 0;
+    this.activationTimer = 0.85; // Boot-up animation when deploying
+    this.damageFlash = 0;
     this.invulnTimer = 0;
-    this.thrustTime = 0;
+    this.aimY = this.y;
+    this.usingPointer = false;
+  }
+
+  triggerDamage() {
+    this.damageFlash = 0.35;
+    this.recoilX = 12;
   }
 
   update(dt, input, pointerTarget) {
-    this.thrustTime += dt;
+    this.animTime += dt;
+    if (this.activationTimer > 0) this.activationTimer = Math.max(0, this.activationTimer - dt);
+    if (this.damageFlash > 0) this.damageFlash = Math.max(0, this.damageFlash - dt);
+    if (this.muzzleFlash > 0) this.muzzleFlash = Math.max(0, this.muzzleFlash - dt);
     if (this.fireTimer > 0) this.fireTimer = Math.max(0, this.fireTimer - dt);
     if (this.overdriveTimer > 0) this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
     if (this.scoreBoostTimer > 0) this.scoreBoostTimer = Math.max(0, this.scoreBoostTimer - dt);
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+
+    // Smooth recoil recovery
+    this.recoilX += (0 - this.recoilX) * Math.min(1, dt * 16);
+
+    // Passive EMP recharge
     this.empCharge = Math.min(100, this.empCharge + dt * 6.5);
 
     let dx = 0;
@@ -47,29 +72,35 @@ export class Player {
     if (input.down) dy += 1;
 
     if (dx !== 0 || dy !== 0) {
+      this.usingPointer = false;
       const len = Math.hypot(dx, dy);
-      dx /= len;
-      dy /= len;
-      this.x += dx * this.speed * dt;
-      this.y += dy * this.speed * dt;
-      this.tilt = this.tilt + (dx * 0.28 - this.tilt) * Math.min(1, dt * 12);
+      const targetVx = (dx / len) * this.maxSpeed;
+      const targetVy = (dy / len) * this.maxSpeed;
+      this.vx += (targetVx - this.vx) * Math.min(1, dt * 14);
+      this.vy += (targetVy - this.vy) * Math.min(1, dt * 14);
     } else if (pointerTarget && pointerTarget.active) {
+      this.usingPointer = true;
+      this.aimY = pointerTarget.y;
       const pdx = pointerTarget.x - this.x;
       const pdy = pointerTarget.y - this.y;
-      const dist = Math.hypot(pdx, pdy);
-      if (dist > 4) {
-        const move = Math.min(dist, this.speed * 1.15 * dt);
-        this.x += (pdx / dist) * move;
-        this.y += (pdy / dist) * move;
-        this.tilt += ((pdx / 180) * 0.28 - this.tilt) * Math.min(1, dt * 10);
-      } else {
-        this.tilt *= 0.85;
-      }
+      const targetVx = Math.max(-this.maxSpeed, Math.min(this.maxSpeed, pdx * 8));
+      const targetVy = Math.max(-this.maxSpeed, Math.min(this.maxSpeed, pdy * 8));
+      this.vx += (targetVx - this.vx) * Math.min(1, dt * 15);
+      this.vy += (targetVy - this.vy) * Math.min(1, dt * 15);
     } else {
-      this.tilt *= 0.85;
+      // Smooth damping
+      this.vx *= Math.pow(0.001, dt);
+      this.vy *= Math.pow(0.001, dt);
     }
 
-    // Clamp to arena between Ingress Portal (left) and Cyber Firewall (right)
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+
+    // Gentle banking tilt based on vertical velocity
+    const targetTilt = (this.vy / this.maxSpeed) * 0.22;
+    this.tilt += (targetTilt - this.tilt) * Math.min(1, dt * 12);
+
+    // Clamp inside arena between Ingress Portal (left) and Cyber Firewall (right)
     this.x = Math.max(130, Math.min(this.width - 96, this.x));
     this.y = Math.max(92, Math.min(this.height - 52, this.y));
   }
@@ -77,19 +108,21 @@ export class Player {
   tryFire() {
     if (this.fireTimer > 0) return [];
     const overdrive = this.overdriveTimer > 0;
-    this.fireTimer = overdrive ? 0.1 : this.baseFireRate;
+    this.fireTimer = overdrive ? 0.095 : this.baseFireRate;
+    this.muzzleFlash = 0.09;
+    this.recoilX = 5;
 
     const shots = [];
     if (overdrive) {
       shots.push(
-        new Projectile(this.x - 24, this.y, -860, 0, { color: "#ffb800", damage: 1 }),
-        new Projectile(this.x - 14, this.y - 16, -820, -110, { color: "#00f0ff", damage: 1 }),
-        new Projectile(this.x - 14, this.y + 16, -820, 110, { color: "#00f0ff", damage: 1 })
+        new Projectile(this.x - 28, this.y, -880, 0, { color: "#ffb800", damage: 1 }),
+        new Projectile(this.x - 18, this.y - 18, -830, -110, { color: "#00f0ff", damage: 1 }),
+        new Projectile(this.x - 18, this.y + 18, -830, 110, { color: "#00f0ff", damage: 1 })
       );
     } else {
       shots.push(
-        new Projectile(this.x - 18, this.y - 10, -820, 0, { color: "#00f0ff", damage: 1 }),
-        new Projectile(this.x - 18, this.y + 10, -820, 0, { color: "#00f0ff", damage: 1 })
+        new Projectile(this.x - 22, this.y - 11, -840, 0, { color: "#00f0ff", damage: 1 }),
+        new Projectile(this.x - 22, this.y + 11, -840, 0, { color: "#00f0ff", damage: 1 })
       );
     }
     return shots;
@@ -102,67 +135,177 @@ export class Player {
   consumeEmp() {
     if (!this.canUseEmp()) return false;
     this.empCharge = 0;
+    this.muzzleFlash = 0.2;
     return true;
   }
 
   draw(ctx) {
-    ctx.save();
-    ctx.translate(this.x, this.y);
-    ctx.rotate(-Math.PI / 2 + this.tilt * 0.6);
+    // Idle vertical bobbing when calm
+    const idleBob = Math.sin(this.animTime * 3.1) * 3.5;
+    const drawX = this.x + this.recoilX;
+    const drawY = this.y + idleBob;
 
-    // Blink softly when invulnerable
-    if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 18) % 2 === 0) {
-      ctx.globalAlpha = 0.45;
+    // Determine primary theme color
+    const isDamaged = this.damageFlash > 0;
+    const isOverdrive = this.overdriveTimer > 0;
+    const primary = isDamaged ? "#ff3864" : isOverdrive ? "#ffb800" : "#00f0ff";
+    const secondary = isDamaged ? "#ff7a99" : "#b84dff";
+
+    // Activation scale & expanding boot ring
+    const actProgress = 1 - this.activationTimer / 0.85;
+    const scale = this.activationTimer > 0 ? 0.55 + actProgress * 0.45 : 1;
+
+    ctx.save();
+    ctx.translate(drawX, drawY);
+
+    // Subtle targeting guide line toward Ingress Portal when firing / aiming
+    if (this.muzzleFlash > 0 || this.usingPointer) {
+      ctx.save();
+      const guide = ctx.createLinearGradient(-32, 0, -240, 0);
+      guide.addColorStop(0, `${primary}44`);
+      guide.addColorStop(1, "transparent");
+      ctx.strokeStyle = guide;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(-32, 0);
+      ctx.lineTo(-240, 0);
+      ctx.stroke();
+      ctx.restore();
     }
 
-    const accent = this.overdriveTimer > 0 ? "#ffb800" : "#00f0ff";
+    // Activation boot-up ring
+    if (this.activationTimer > 0) {
+      ctx.save();
+      ctx.globalAlpha = 1 - actProgress;
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 26 + actProgress * 58, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    // Engine thrust flame
-    const flameH = 14 + Math.sin(this.thrustTime * 42) * 5;
-    ctx.fillStyle = accent;
-    ctx.globalAlpha = 0.75;
+    ctx.scale(scale, scale);
+
+    // Blink gently during invulnerability frames
+    if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 18) % 2 === 0) {
+      ctx.globalAlpha = 0.55;
+    }
+
+    // 1. Animated Glowing Outer Shield Arcs
+    ctx.save();
+    ctx.shadowColor = primary;
+    ctx.shadowBlur = 16;
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = isDamaged ? 3.5 : 2.2;
+    ctx.globalAlpha = isDamaged ? 0.95 : 0.65;
+
+    // Front shield arc (left-facing)
+    ctx.rotate(Math.sin(this.animTime * 2) * 0.08);
     ctx.beginPath();
-    ctx.moveTo(-8, 16);
-    ctx.lineTo(0, 16 + flameH);
-    ctx.lineTo(8, 16);
+    ctx.arc(0, 0, this.radius + 11, Math.PI * 0.62, Math.PI * 1.38);
+    ctx.stroke();
+
+    // Counter-rotating purple energy segments
+    ctx.strokeStyle = secondary;
+    ctx.rotate(this.animTime * (isOverdrive ? 3.2 : 1.4));
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.55;
+    for (let i = 0; i < 3; i++) {
+      const start = (i * Math.PI * 2) / 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, this.radius + 16, start, start + 0.55);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Tilt chassis slightly with vertical movement
+    ctx.rotate(this.tilt);
+
+    // 2. Rear thruster stabilizers (right side)
+    const thrust = 12 + Math.sin(this.animTime * 38) * 4;
+    ctx.fillStyle = primary;
+    ctx.globalAlpha = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(18, -9);
+    ctx.lineTo(18 + thrust, 0);
+    ctx.lineTo(18, 9);
     ctx.closePath();
     ctx.fill();
     ctx.globalAlpha = 1;
 
-    // Outer wing hull
-    ctx.shadowColor = accent;
+    // 3. Futuristic Defensive Control Station Hull (octagon + twin left emitters)
+    ctx.shadowColor = primary;
     ctx.shadowBlur = 18;
-    ctx.fillStyle = "#08172d";
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2.8;
+    ctx.fillStyle = "#08142b";
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = 2.6;
+
+    // Winged sentinel body facing left
     ctx.beginPath();
-    ctx.moveTo(0, -26);
-    ctx.lineTo(24, 16);
-    ctx.lineTo(10, 10);
-    ctx.lineTo(0, 18);
-    ctx.lineTo(-10, 10);
-    ctx.lineTo(-24, 16);
+    ctx.moveTo(-26, -10);
+    ctx.lineTo(-10, -24);
+    ctx.lineTo(16, -20);
+    ctx.lineTo(22, -8);
+    ctx.lineTo(22, 8);
+    ctx.lineTo(16, 20);
+    ctx.lineTo(-10, 24);
+    ctx.lineTo(-26, 10);
+    ctx.lineTo(-18, 0);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
 
-    // Cockpit core
-    ctx.fillStyle = accent;
+    // Dual rail-cannon emitters on left side
+    ctx.fillStyle = "#0b2244";
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 2;
+    ctx.fillRect(-31, -15, 14, 7);
+    ctx.strokeRect(-31, -15, 14, 7);
+    ctx.fillRect(-31, 8, 14, 7);
+    ctx.strokeRect(-31, 8, 14, 7);
+
+    // Muzzle flash glow
+    if (this.muzzleFlash > 0) {
+      ctx.fillStyle = "#ffffff";
+      ctx.shadowColor = primary;
+      ctx.shadowBlur = 20;
+      ctx.beginPath();
+      ctx.arc(-33, -11.5, 5, 0, Math.PI * 2);
+      ctx.arc(-33, 11.5, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4. Pulsing Central Energy Core
+    const corePulse = 7 + Math.sin(this.animTime * (isOverdrive ? 14 : 6)) * 1.8;
+    const coreGrad = ctx.createRadialGradient(0, 0, 1, 0, 0, corePulse * 1.6);
+    coreGrad.addColorStop(0, "#ffffff");
+    coreGrad.addColorStop(0.45, primary);
+    coreGrad.addColorStop(1, "transparent");
+    ctx.fillStyle = coreGrad;
     ctx.beginPath();
-    ctx.moveTo(0, -12);
-    ctx.lineTo(6, 4);
-    ctx.lineTo(0, 8);
-    ctx.lineTo(-6, 4);
-    ctx.closePath();
+    ctx.arc(0, 0, corePulse * 1.6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Shield ring when overdrive or invuln active
-    if (this.overdriveTimer > 0) {
-      ctx.strokeStyle = "rgba(255, 184, 0, 0.55)";
-      ctx.lineWidth = 2;
+    // Core inner diamond
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -corePulse);
+    ctx.lineTo(corePulse, 0);
+    ctx.lineTo(0, corePulse);
+    ctx.lineTo(-corePulse, 0);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Damage shield fracture flash
+    if (isDamaged) {
+      ctx.fillStyle = "rgba(255, 56, 100, 0.25)";
       ctx.beginPath();
-      ctx.arc(0, 0, this.radius + 9, 0, Math.PI * 2);
-      ctx.stroke();
+      ctx.arc(0, 0, this.radius + 10, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.restore();

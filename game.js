@@ -451,6 +451,7 @@ export class Game {
   damageCore(amount, x, y, color) {
     this.integrity = Math.max(0, this.integrity - amount);
     this.combo = 1;
+    this.player.triggerDamage();
     this.sfx.hit();
     this.effects.addShake(8, 0.22);
     this.effects.spawnExplosion(x, y, color, 14);
