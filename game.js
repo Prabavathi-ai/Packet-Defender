@@ -260,10 +260,10 @@ export class Game {
       // Trojan splits into two fast malware shards
       if (pkt.type === "trojan" && !fromEmp) {
         this.packets.push(
-          new Packet("malware", Math.max(24, pkt.x - 24), pkt.y, this.currentLevel.speedScale, {
+          new Packet("malware", pkt.x, Math.max(90, pkt.y - 26), this.currentLevel.speedScale, {
             isSplitChild: true,
           }),
-          new Packet("malware", Math.min(this.width - 24, pkt.x + 24), pkt.y, this.currentLevel.speedScale, {
+          new Packet("malware", pkt.x, Math.min(this.height - 50, pkt.y + 26), this.currentLevel.speedScale, {
             isSplitChild: true,
           })
         );
@@ -297,24 +297,25 @@ export class Game {
 
   spawnWavePacket() {
     const lvl = this.currentLevel;
-    const margin = 52;
-    const x = margin + Math.random() * (this.width - margin * 2);
+    const minY = 96;
+    const maxY = this.height - 56;
+    const y = minY + Math.random() * (maxY - minY);
 
-    // Spawn boss on levels 5 and 6 at scheduled times
+    // Spawn boss on levels 5 and 6 at scheduled times from the left Ingress Portal
     if (
       lvl.bossCount > 0 &&
       this.bossesSpawned < lvl.bossCount &&
       this.elapsed > (lvl.duration / (lvl.bossCount + 1)) * (this.bossesSpawned + 1)
     ) {
       this.bossesSpawned += 1;
-      this.packets.push(new Packet("ransomware", this.width / 2, -55, lvl.speedScale));
+      this.packets.push(new Packet("ransomware", 20, this.height / 2, lvl.speedScale));
       this.effects.spawnPopup(this.width / 2, 110, "WARNING: RANSOMWARE NODE", "#ff2ebd", 20);
       this.effects.addShake(7, 0.3);
       return;
     }
 
     const type = pickPacketType(lvl.weights);
-    this.packets.push(new Packet(type, x, -32, lvl.speedScale));
+    this.packets.push(new Packet(type, 36, y, lvl.speedScale));
   }
 
   update(dt) {
@@ -360,7 +361,7 @@ export class Game {
     // Update packets
     const spawnEnemyShot = (sx, sy) => {
       this.projectiles.push(
-        new Projectile(sx, sy, 0, 320, { fromPlayer: false, color: "#ff2ebd", radius: 7, damage: 10 })
+        new Projectile(sx, sy, 330, 0, { fromPlayer: false, color: "#ff2ebd", radius: 7, damage: 10 })
       );
     };
 
@@ -368,17 +369,17 @@ export class Game {
       const pkt = this.packets[i];
       pkt.update(dt, this.width, this.height, spawnEnemyShot);
 
-      // Reached bottom firewall line
-      if (pkt.y + pkt.radius >= this.height - 26 && pkt.alive) {
+      // Reached right-side Cyber Firewall barrier
+      if (pkt.x + pkt.radius >= this.width - 56 && pkt.alive) {
         pkt.alive = false;
         if (pkt.type === "safe") {
           this.safeSaved += 1;
           const pts = pkt.score * this.combo;
           this.score += pts;
           this.sfx.safe();
-          this.effects.spawnPopup(pkt.x, this.height - 48, `SAFE +${pts}`, "#00ff9d", 14);
+          this.effects.spawnPopup(this.width - 96, pkt.y, `SAFE +${pts}`, "#00ff9d", 14);
         } else if (pkt.isHostile) {
-          this.damageCore(pkt.damage, pkt.x, this.height - 34, pkt.color);
+          this.damageCore(pkt.damage, this.width - 68, pkt.y, pkt.color);
         }
       }
 
@@ -475,7 +476,8 @@ export class Game {
     }
 
     this.effects.drawBackground(ctx, this.currentLevel.theme);
-    this.effects.drawFirewallLine(ctx, this.integrity / this.maxIntegrity, this.currentLevel.theme);
+    this.effects.drawEntryPortal(ctx);
+    this.effects.drawFirewallLine(ctx, this.integrity / this.maxIntegrity);
 
     for (const pkt of this.packets) pkt.draw(ctx);
     for (const proj of this.projectiles) proj.draw(ctx);

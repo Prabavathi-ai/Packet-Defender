@@ -12,13 +12,13 @@ export class Player {
   resize(width, height) {
     this.width = width;
     this.height = height;
-    this.x = Math.max(this.radius, Math.min(width - this.radius, this.x));
-    this.y = Math.max(this.radius + 40, Math.min(height - 52, this.y));
+    this.x = Math.max(130, Math.min(width - 96, this.x));
+    this.y = Math.max(92, Math.min(height - 52, this.y));
   }
 
   reset() {
-    this.x = this.width / 2;
-    this.y = this.height - 92;
+    this.x = this.width - 148;
+    this.y = this.height / 2;
     this.radius = 22;
     this.speed = 500;
     this.tilt = 0;
@@ -69,9 +69,9 @@ export class Player {
       this.tilt *= 0.85;
     }
 
-    // Clamp to arena
-    this.x = Math.max(this.radius + 14, Math.min(this.width - this.radius - 14, this.x));
-    this.y = Math.max(120, Math.min(this.height - 54, this.y));
+    // Clamp to arena between Ingress Portal (left) and Cyber Firewall (right)
+    this.x = Math.max(130, Math.min(this.width - 96, this.x));
+    this.y = Math.max(92, Math.min(this.height - 52, this.y));
   }
 
   tryFire() {
@@ -82,14 +82,14 @@ export class Player {
     const shots = [];
     if (overdrive) {
       shots.push(
-        new Projectile(this.x, this.y - 24, 0, -820, { color: "#ffb800", damage: 1 }),
-        new Projectile(this.x - 16, this.y - 12, -110, -790, { color: "#00f0ff", damage: 1 }),
-        new Projectile(this.x + 16, this.y - 12, 110, -790, { color: "#00f0ff", damage: 1 })
+        new Projectile(this.x - 24, this.y, -860, 0, { color: "#ffb800", damage: 1 }),
+        new Projectile(this.x - 14, this.y - 16, -820, -110, { color: "#00f0ff", damage: 1 }),
+        new Projectile(this.x - 14, this.y + 16, -820, 110, { color: "#00f0ff", damage: 1 })
       );
     } else {
       shots.push(
-        new Projectile(this.x - 10, this.y - 18, 0, -780, { color: "#00f0ff", damage: 1 }),
-        new Projectile(this.x + 10, this.y - 18, 0, -780, { color: "#00f0ff", damage: 1 })
+        new Projectile(this.x - 18, this.y - 10, -820, 0, { color: "#00f0ff", damage: 1 }),
+        new Projectile(this.x - 18, this.y + 10, -820, 0, { color: "#00f0ff", damage: 1 })
       );
     }
     return shots;
@@ -108,7 +108,7 @@ export class Player {
   draw(ctx) {
     ctx.save();
     ctx.translate(this.x, this.y);
-    ctx.rotate(this.tilt);
+    ctx.rotate(-Math.PI / 2 + this.tilt * 0.6);
 
     // Blink softly when invulnerable
     if (this.invulnTimer > 0 && Math.floor(this.invulnTimer * 18) % 2 === 0) {

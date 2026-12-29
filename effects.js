@@ -11,13 +11,32 @@ export class EffectsManager {
     this.shakeIntensity = 0;
     this.gridOffset = 0;
 
-    // Pre-generate scrolling binary/data streams for background depth
-    this.streams = Array.from({ length: 22 }, (_, i) => ({
-      x: (i / 22) * width + Math.random() * 24,
-      y: Math.random() * height,
-      speed: 35 + Math.random() * 85,
-      length: 60 + Math.random() * 140,
-      alpha: 0.05 + Math.random() * 0.12,
+    // Pre-generate horizontal data streams for parallax depth
+    this.streams = Array.from({ length: 18 }, (_, i) => ({
+      x: Math.random() * width,
+      y: 65 + ((i * 36) % (height - 130)),
+      speed: 50 + Math.random() * 110,
+      length: 70 + Math.random() * 160,
+      alpha: 0.08 + Math.random() * 0.14,
+      color: i % 2 === 0 ? "#00d4ff" : "#a855f7",
+    }));
+
+    // Holographic background network nodes (mid/far parallax layer)
+    this.holoNodes = Array.from({ length: 14 }, (_, i) => ({
+      x: Math.random() * width,
+      y: 80 + Math.random() * (height - 160),
+      speed: 14 + Math.random() * 24,
+      radius: 10 + Math.random() * 16,
+      phase: Math.random() * Math.PI * 2,
+      color: i % 3 === 0 ? "#b84dff" : "#00d4ff",
+    }));
+
+    // Circuit pathways running across the arena (horizontal PCB lanes)
+    this.arenaLanes = [0.22, 0.36, 0.5, 0.64, 0.78].map((frac, idx) => ({
+      y: height * frac,
+      color: idx % 2 === 0 ? "#00d4ff" : "#b84dff",
+      pulseOffset: Math.random(),
+      pulseSpeed: 0.22 + Math.random() * 0.14,
     }));
 
     // Floating binary particles for the main menu
@@ -142,14 +161,27 @@ export class EffectsManager {
 
   update(dt, speedMultiplier = 1) {
     this.menuTime += dt;
-    this.gridOffset = (this.gridOffset + dt * 52 * speedMultiplier) % 64;
+    this.gridOffset = (this.gridOffset + dt * 44 * speedMultiplier) % 64;
 
     for (const s of this.streams) {
-      s.y += s.speed * dt * speedMultiplier;
-      if (s.y - s.length > this.height) {
-        s.y = -20;
-        s.x = Math.random() * this.width;
+      s.x += s.speed * dt * speedMultiplier;
+      if (s.x - s.length > this.width) {
+        s.x = -20;
+        s.y = 65 + Math.random() * (this.height - 130);
       }
+    }
+
+    for (const hn of this.holoNodes) {
+      hn.x -= hn.speed * dt * speedMultiplier;
+      hn.phase += dt * 1.8;
+      if (hn.x + hn.radius < -20) {
+        hn.x = this.width + hn.radius + 20;
+        hn.y = 80 + Math.random() * (this.height - 160);
+      }
+    }
+
+    for (const lane of this.arenaLanes) {
+      lane.pulseOffset = (lane.pulseOffset + lane.pulseSpeed * dt * speedMultiplier) % 1;
     }
 
     for (const bp of this.binaryParticles) {
@@ -350,77 +382,215 @@ export class EffectsManager {
     ctx.restore();
   }
 
-  drawBackground(ctx, theme = "#00f0ff") {
-    // Deep gradient base
-    const grad = ctx.createLinearGradient(0, 0, 0, this.height);
-    grad.addColorStop(0, "#040814");
-    grad.addColorStop(0.55, "#071022");
-    grad.addColorStop(1, "#09142c");
+  drawBackground(ctx, theme = "#00d4ff") {
+    // Deep dark-navy futuristic base gradient
+    const grad = ctx.createLinearGradient(0, 0, this.width, this.height);
+    grad.addColorStop(0, "#030716");
+    grad.addColorStop(0.5, "#071029");
+    grad.addColorStop(1, "#0a0822");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    // Subtle moving cyber grid
+    // Subtle neon blue (left) and purple (right) ambient lighting pools
+    const leftGlow = ctx.createRadialGradient(80, this.height / 2, 20, 80, this.height / 2, 420);
+    leftGlow.addColorStop(0, "rgba(0, 212, 255, 0.16)");
+    leftGlow.addColorStop(1, "transparent");
+    ctx.fillStyle = leftGlow;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    const rightGlow = ctx.createRadialGradient(
+      this.width - 70,
+      this.height / 2,
+      20,
+      this.width - 70,
+      this.height / 2,
+      440
+    );
+    rightGlow.addColorStop(0, "rgba(184, 77, 255, 0.16)");
+    rightGlow.addColorStop(1, "transparent");
+    ctx.fillStyle = rightGlow;
+    ctx.fillRect(0, 0, this.width, this.height);
+
     ctx.save();
-    ctx.strokeStyle = theme;
-    ctx.globalAlpha = 0.08;
+
+    // Parallax Layer 1: Animated scrolling grid
+    ctx.strokeStyle = "#00d4ff";
+    ctx.globalAlpha = 0.065;
     ctx.lineWidth = 1;
     const step = 64;
     ctx.beginPath();
-    for (let x = 0; x <= this.width; x += step) {
+    for (let x = -step + this.gridOffset; x <= this.width; x += step) {
       ctx.moveTo(x, 0);
       ctx.lineTo(x, this.height);
     }
-    for (let y = -step + this.gridOffset; y <= this.height; y += step) {
+    for (let y = 0; y <= this.height; y += step) {
       ctx.moveTo(0, y);
       ctx.lineTo(this.width, y);
     }
     ctx.stroke();
 
-    // Vertical data stream streaks
+    // Parallax Layer 2: Holographic floating network nodes
+    for (const hn of this.holoNodes) {
+      const pulse = 0.75 + Math.sin(hn.phase) * 0.25;
+      ctx.globalAlpha = 0.12 * pulse;
+      ctx.strokeStyle = hn.color;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(hn.x, hn.y, hn.radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.08 * pulse;
+      ctx.beginPath();
+      ctx.arc(hn.x, hn.y, hn.radius * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = hn.color;
+      ctx.fill();
+    }
+
+    // Parallax Layer 3: Glowing horizontal circuit pathways & traveling pulses
+    for (const lane of this.arenaLanes) {
+      ctx.globalAlpha = 0.14;
+      ctx.strokeStyle = lane.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(56, lane.y);
+      ctx.lineTo(this.width - 72, lane.y);
+      ctx.stroke();
+
+      // Traveling signal pulse from Entry Point -> Firewall
+      const px = 56 + (this.width - 128) * lane.pulseOffset;
+      const pg = ctx.createLinearGradient(px - 70, lane.y, px + 10, lane.y);
+      pg.addColorStop(0, "transparent");
+      pg.addColorStop(1, lane.color);
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = pg;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(px - 70, lane.y);
+      ctx.lineTo(px + 10, lane.y);
+      ctx.stroke();
+    }
+
+    // Horizontal data stream streaks
     for (const s of this.streams) {
-      const sg = ctx.createLinearGradient(s.x, s.y - s.length, s.x, s.y);
+      const sg = ctx.createLinearGradient(s.x - s.length, s.y, s.x, s.y);
       sg.addColorStop(0, "transparent");
-      sg.addColorStop(1, theme);
+      sg.addColorStop(1, s.color);
       ctx.globalAlpha = s.alpha;
       ctx.strokeStyle = sg;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(s.x, s.y - s.length);
+      ctx.moveTo(s.x - s.length, s.y);
       ctx.lineTo(s.x, s.y);
       ctx.stroke();
     }
+
+    // Top & bottom subtle rail frames
+    ctx.globalAlpha = 0.25;
+    ctx.strokeStyle = theme;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 62);
+    ctx.lineTo(this.width, 62);
+    ctx.moveTo(0, this.height - 22);
+    ctx.lineTo(this.width, this.height - 22);
+    ctx.stroke();
+
     ctx.restore();
   }
 
-  drawFirewallLine(ctx, integrityRatio, theme = "#00f0ff") {
-    const y = this.height - 26;
-    const barColor =
-      integrityRatio > 0.55 ? "#00ff9d" : integrityRatio > 0.25 ? "#ffb800" : "#ff3864";
+  drawEntryPortal(ctx) {
+    const x = 44;
+    const cy = this.height / 2;
+    const t = this.menuTime;
 
     ctx.save();
-    ctx.strokeStyle = barColor;
-    ctx.globalAlpha = 0.35;
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 8]);
+    // Vertical emitter spine
+    const grad = ctx.createLinearGradient(0, 64, 90, 64);
+    grad.addColorStop(0, "rgba(0, 212, 255, 0.28)");
+    grad.addColorStop(1, "transparent");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 64, 90, this.height - 88);
+
+    // Core ingress beam line
+    ctx.strokeStyle = "#00f0ff";
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(this.width, y);
+    ctx.moveTo(x, 76);
+    ctx.lineTo(x, this.height - 34);
     ctx.stroke();
 
-    // Subtle bottom glow
-    ctx.setLineDash([]);
-    const glow = ctx.createLinearGradient(0, y, 0, this.height);
-    glow.addColorStop(0, barColor);
-    glow.addColorStop(1, "transparent");
-    ctx.globalAlpha = 0.12;
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, y, this.width, 26);
+    // Pulsing holographic ingress rings
+    for (let i = 0; i < 3; i++) {
+      const yPos = 150 + i * ((this.height - 260) / 2);
+      const r = 14 + Math.sin(t * 4 + i * 1.4) * 3;
+      ctx.globalAlpha = 0.7;
+      ctx.fillStyle = "#041428";
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x, yPos, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
 
-    // Side anchor ticks
-    ctx.globalAlpha = 0.6;
-    ctx.fillStyle = theme;
-    ctx.fillRect(0, y - 5, 10, 10);
-    ctx.fillRect(this.width - 10, y - 5, 10, 10);
+    // Label
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 0.7;
+    ctx.fillStyle = "#00f0ff";
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("INGRESS", 12, 82);
+    ctx.restore();
+  }
+
+  drawFirewallLine(ctx, integrityRatio) {
+    const x = this.width - 56;
+    const t = this.menuTime;
+    const barColor =
+      integrityRatio > 0.55 ? "#00f0ff" : integrityRatio > 0.25 ? "#ffb800" : "#ff3864";
+    const secColor = "#b84dff";
+
+    ctx.save();
+    // Ambient shield glow zone on right side
+    const glow = ctx.createLinearGradient(x - 42, 0, this.width, 0);
+    glow.addColorStop(0, "transparent");
+    glow.addColorStop(1, barColor);
+    ctx.globalAlpha = 0.14;
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - 42, 62, this.width - (x - 42), this.height - 84);
+
+    // Main vertical energy firewall barrier
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = barColor;
+    ctx.shadowColor = barColor;
+    ctx.shadowBlur = 20;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x, 66);
+    ctx.lineTo(x, this.height - 26);
+    ctx.stroke();
+
+    // Secondary purple dashed shield weave
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = secColor;
+    ctx.globalAlpha = 0.45;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([14, 10]);
+    ctx.lineDashOffset = -t * 48;
+    ctx.beginPath();
+    ctx.moveTo(x + 12, 66);
+    ctx.lineTo(x + 12, this.height - 26);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Label
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = barColor;
+    ctx.font = "700 10px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText("FIREWALL", this.width - 14, 82);
     ctx.restore();
   }
 

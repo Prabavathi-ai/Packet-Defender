@@ -28,7 +28,7 @@ export class Projectile {
     ctx.shadowBlur = 12;
     if (this.fromPlayer) {
       ctx.beginPath();
-      ctx.roundRect(this.x - 3, this.y - 10, 6, 20, 3);
+      ctx.roundRect(this.x - 10, this.y - 3, 20, 6, 3);
       ctx.fill();
     } else {
       ctx.beginPath();
@@ -51,7 +51,7 @@ export class Packet {
     this.type = type;
     this.x = x;
     this.y = y;
-    this.baseX = x;
+    this.baseY = y;
     this.time = Math.random() * Math.PI * 2;
     this.alive = true;
     this.isSplitChild = Boolean(opts.isSplitChild);
@@ -114,7 +114,7 @@ export class Packet {
         this.damage = 35;
         this.label = "BOSS";
         this.fireCooldown = 1.4;
-        this.vx = (Math.random() < 0.5 ? -1 : 1) * 90;
+        this.vy = (Math.random() < 0.5 ? -1 : 1) * 95;
         break;
 
       case "powerup": {
@@ -155,31 +155,31 @@ export class Packet {
     if (this.hitFlash > 0) this.hitFlash = Math.max(0, this.hitFlash - dt);
 
     if (this.type === "phishing") {
-      this.y += this.speed * dt;
-      this.x = this.baseX + Math.sin(this.time * this.waveFreq) * this.waveAmp;
-      this.x = Math.max(this.radius + 10, Math.min(width - this.radius - 10, this.x));
+      this.x += this.speed * dt;
+      this.y = this.baseY + Math.sin(this.time * this.waveFreq) * this.waveAmp;
+      this.y = Math.max(88 + this.radius, Math.min(height - 46 - this.radius, this.y));
     } else if (this.type === "ransomware") {
-      // Hover near the upper zone while strafing and firing
-      const targetY = 145;
-      if (this.y < targetY) {
-        this.y += this.speed * 1.6 * dt;
+      // Hover near the left-mid siege zone while strafing vertically and firing rightward
+      const targetX = 240;
+      if (this.x < targetX) {
+        this.x += this.speed * 1.6 * dt;
       } else {
-        this.y += Math.sin(this.time * 1.8) * 16 * dt;
+        this.x += Math.sin(this.time * 1.6) * 18 * dt;
       }
-      this.x += this.vx * dt;
-      if (this.x < this.radius + 40 || this.x > width - this.radius - 40) {
-        this.vx *= -1;
+      this.y += this.vy * dt;
+      if (this.y < this.radius + 88 || this.y > height - this.radius - 46) {
+        this.vy *= -1;
       }
       this.fireCooldown -= dt;
       if (this.fireCooldown <= 0 && typeof spawnEnemyShot === "function") {
-        this.fireCooldown = 1.6;
-        spawnEnemyShot(this.x, this.y + this.radius - 4);
+        this.fireCooldown = 1.55;
+        spawnEnemyShot(this.x + this.radius - 4, this.y);
       }
     } else {
-      this.y += this.speed * dt;
+      this.x += this.speed * dt;
     }
 
-    if (this.y - this.radius > height + 20) {
+    if (this.x - this.radius > width + 20) {
       this.alive = false;
     }
   }
