@@ -121,6 +121,8 @@ export class Game {
     this.displayScore = 0;
     this.displayIntegrity = 100;
     this.scorePop = 0;
+    this.damageVignette = 0;
+    this.healVignette = 0;
 
     this.input = {
       left: false,
@@ -213,6 +215,8 @@ export class Game {
     this.displayScore = 0;
     this.displayIntegrity = 100;
     this.scorePop = 0;
+    this.damageVignette = 0;
+    this.healVignette = 0;
     this.state = "PLAYING";
     this.notifyState();
   }
@@ -354,6 +358,7 @@ export class Game {
       this.effects.spawnPopup(pkt.x, pkt.y, "SLOW MOTION 6s", "#38bdf8", 16);
     } else if (pkt.powerKind === "shield") {
       this.integrity = Math.min(this.maxIntegrity, this.integrity + 25);
+      this.healVignette = 0.7;
       this.effects.spawnPopup(pkt.x, pkt.y, "+25 SHIELD", "#00ff9d", 16);
     } else if (pkt.powerKind === "scanner") {
       this.scannerBoostTimer = 8;
@@ -472,6 +477,8 @@ export class Game {
     }
     this.scorePop = Math.max(0, this.scorePop - dt * 5);
     this.displayIntegrity += (this.integrity - this.displayIntegrity) * Math.min(1, dt * 10);
+    if (this.damageVignette > 0) this.damageVignette = Math.max(0, this.damageVignette - dt * 2.2);
+    if (this.healVignette > 0) this.healVignette = Math.max(0, this.healVignette - dt * 2.2);
     if (this.slowMoTimer > 0) this.slowMoTimer = Math.max(0, this.slowMoTimer - dt);
     if (this.scannerBoostTimer > 0) this.scannerBoostTimer = Math.max(0, this.scannerBoostTimer - dt);
 
@@ -706,6 +713,7 @@ export class Game {
   damageCore(amount, x, y, color) {
     this.integrity = Math.max(0, this.integrity - amount);
     this.combo = 1;
+    this.damageVignette = 0.9;
     this.player.triggerDamage();
     this.sfx.hit();
     this.effects.addShake(8, 0.22);
@@ -934,6 +942,43 @@ export class Game {
 
     this.effects.drawEffects(ctx);
     ctx.restore();
+
+    // Damage flash, recovery flash & critical health warning lights
+    if (this.damageVignette > 0 || (this.state === "PLAYING" && this.integrity <= 30)) {
+      ctx.save();
+      const critPulse = this.integrity <= 30 ? 0.14 + Math.sin(this.elapsed * 9) * 0.1 : 0;
+      const alpha = Math.min(0.45, this.damageVignette * 0.35 + critPulse);
+      const vGrad = ctx.createRadialGradient(
+        this.width / 2,
+        this.height / 2,
+        this.width * 0.25,
+        this.width / 2,
+        this.height / 2,
+        this.width * 0.62
+      );
+      vGrad.addColorStop(0, "transparent");
+      vGrad.addColorStop(1, `rgba(255, 40, 80, ${alpha})`);
+      ctx.fillStyle = vGrad;
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.restore();
+    }
+
+    if (this.healVignette > 0) {
+      ctx.save();
+      const hGrad = ctx.createRadialGradient(
+        this.width / 2,
+        this.height / 2,
+        this.width * 0.3,
+        this.width / 2,
+        this.height / 2,
+        this.width * 0.62
+      );
+      hGrad.addColorStop(0, "transparent");
+      hGrad.addColorStop(1, `rgba(0, 255, 157, ${this.healVignette * 0.25})`);
+      ctx.fillStyle = hGrad;
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.restore();
+    }
 
     if (this.state === "PLAYING" || this.state === "PAUSED") {
       this.drawHud(ctx);
