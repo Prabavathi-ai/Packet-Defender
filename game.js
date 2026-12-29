@@ -667,6 +667,63 @@ export class Game {
       ctx.restore();
     }
 
+    // Triple-lane highlight strips & animated laser firewall gates for Level 3: Firewall Breach
+    if (this.currentLevel.tripleLanes) {
+      ctx.save();
+      const laneYs = [175, 360, 545];
+      laneYs.forEach((ly, idx) => {
+        ctx.fillStyle = idx % 2 === 0 ? "rgba(168, 85, 247, 0.06)" : "rgba(255, 56, 100, 0.05)";
+        ctx.fillRect(52, ly - 52, this.width - 114, 104);
+        ctx.strokeStyle = idx % 2 === 0 ? "rgba(168, 85, 247, 0.3)" : "rgba(255, 184, 0, 0.26)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.moveTo(52, ly - 52);
+        ctx.lineTo(this.width - 62, ly - 52);
+        ctx.moveTo(52, ly + 52);
+        ctx.lineTo(this.width - 62, ly + 52);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "700 10px ui-monospace, Consolas, monospace";
+        ctx.fillStyle = idx % 2 === 0 ? "#a855f7" : "#ffb800";
+        ctx.textAlign = "left";
+        ctx.fillText(`LANE ${String.fromCharCode(65 + idx)}`, 68, ly - 36);
+      });
+
+      // Subtle pulsing digital warning text
+      const warnAlpha = 0.35 + Math.sin(this.elapsed * 5) * 0.25;
+      ctx.globalAlpha = warnAlpha;
+      ctx.fillStyle = "#ff3864";
+      ctx.font = "700 11px ui-monospace, Consolas, monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("⚠ FIREWALL BREACH DETECTED", this.width / 2, 86);
+      ctx.restore();
+    }
+
+    // Animated laser firewall gates
+    if (this.currentLevel.firewallGates) {
+      for (const gate of this.currentLevel.firewallGates) {
+        const openRatio = (Math.sin(this.elapsed * gate.speed) + 1) / 2;
+        const barH = gate.height * (0.25 + openRatio * 0.75);
+        ctx.save();
+        ctx.strokeStyle = openRatio > 0.65 ? "#ff3864" : "#a855f7";
+        ctx.shadowColor = ctx.strokeStyle;
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(gate.x, gate.y - barH / 2);
+        ctx.lineTo(gate.x, gate.y + barH / 2);
+        ctx.stroke();
+
+        // Gate emitter caps
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#e6f4ff";
+        ctx.fillRect(gate.x - 5, gate.y - gate.height / 2 - 4, 10, 6);
+        ctx.fillRect(gate.x - 5, gate.y + gate.height / 2 - 2, 10, 6);
+        ctx.restore();
+      }
+    }
+
     // Moving network hazards (oscillating patrol nodes)
     if (this.currentLevel.movingHazards) {
       for (const hz of this.currentLevel.movingHazards) {
