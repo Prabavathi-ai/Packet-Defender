@@ -183,6 +183,7 @@ export class Game {
     this.state = "MENU"; // MENU | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER | VICTORY
     this.currentLevel = LEVELS[0];
     this.unlockedLevel = this.loadProgress();
+    this.bestScores = this.loadBestScores();
     this.achievements = this.loadAchievements();
     this.settings = {
       screenShake: true,
@@ -239,6 +240,30 @@ export class Game {
       this.unlockedLevel = Math.min(LEVELS.length, levelId);
       try {
         localStorage.setItem("pd_unlocked_level", String(this.unlockedLevel));
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
+
+  loadBestScores() {
+    try {
+      return JSON.parse(localStorage.getItem("pd_best_scores") || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  saveBestScore(levelId, score, integrity) {
+    const prev = this.bestScores[levelId] || { score: 0, stars: 0 };
+    const stars = integrity >= 85 ? 3 : integrity >= 55 ? 2 : 1;
+    if (score > prev.score || stars > prev.stars) {
+      this.bestScores[levelId] = {
+        score: Math.max(prev.score, score),
+        stars: Math.max(prev.stars, stars),
+      };
+      try {
+        localStorage.setItem("pd_best_scores", JSON.stringify(this.bestScores));
       } catch {
         // Ignore storage errors
       }
@@ -793,6 +818,8 @@ export class Game {
     const darkCoreDefeated =
       this.currentLevel.darkCore && this.bossesSpawned >= 1 && !activeBoss;
     if (darkCoreDefeated || (this.elapsed >= this.currentLevel.duration && !activeBoss)) {
+      this.saveBestScore(this.currentLevel.id, this.score, this.integrity);
+      this.sfx.levelComplete();
       if (this.escapedHarmful === 0 && this.incorrectInterceptions === 0) {
         this.unlockAchievement("perfect_defender", "PERFECT DEFENDER");
       }

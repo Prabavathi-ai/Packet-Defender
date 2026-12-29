@@ -108,24 +108,35 @@ function renderStats(container, info) {
   `;
 }
 
+const DIFFICULTY_LABELS = ["BEGINNER", "EASY", "MEDIUM", "HARD", "EXTREME", "BOSS"];
+
 function renderLevelCards(unlockedLevel) {
   levelGrid.innerHTML = "";
   for (const lvl of LEVELS) {
+    const locked = lvl.id > unlockedLevel;
+    const record = game.bestScores[lvl.id] || { score: 0, stars: 0 };
+    const stars = "★".repeat(record.stars) + "☆".repeat(3 - record.stars);
+    const diff = DIFFICULTY_LABELS[lvl.id - 1] || "MEDIUM";
+
     const btn = document.createElement("button");
     btn.type = "button";
+    btn.disabled = locked;
     btn.className = "level-card" + (lvl.id === selectedLevelId ? " selected" : "");
-    btn.style.borderTopColor = lvl.id === selectedLevelId ? lvl.theme : "";
-    const bossTag = lvl.bossCount > 0 ? ` • ${lvl.bossCount} BOSS` : "";
+    btn.style.opacity = locked ? "0.48" : "1";
+    btn.style.cursor = locked ? "not-allowed" : "pointer";
+    btn.style.borderTopColor = !locked && lvl.id === selectedLevelId ? lvl.theme : "";
     btn.innerHTML = `
-      <div class="lvl-num" style="color:${lvl.theme}">${lvl.code}</div>
+      <div class="lvl-num" style="color:${lvl.theme}">${lvl.code} • ${diff}</div>
       <div class="lvl-name">${lvl.name}</div>
-      <div class="lvl-meta">${lvl.duration}s${bossTag}${lvl.id <= unlockedLevel ? " • READY" : ""}</div>
+      <div class="lvl-meta">${locked ? "LOCKED" : `${stars} • BEST ${record.score}`}</div>
     `;
-    btn.addEventListener("click", () => {
-      game.sfx.uiClick();
-      selectedLevelId = lvl.id;
-      renderLevelCards(unlockedLevel);
-    });
+    if (!locked) {
+      btn.addEventListener("click", () => {
+        game.sfx.uiClick();
+        selectedLevelId = lvl.id;
+        renderLevelCards(unlockedLevel);
+      });
+    }
     levelGrid.appendChild(btn);
   }
 }
