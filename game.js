@@ -112,6 +112,9 @@ export class Game {
     this.bossesSpawned = 0;
     this.destroyedCount = 0;
     this.safeSaved = 0;
+    this.escapedHarmful = 0;
+    this.incorrectInterceptions = 0;
+    this.successfulScans = 0;
 
     this.input = {
       left: false,
@@ -174,6 +177,9 @@ export class Game {
     this.bossesSpawned = 0;
     this.destroyedCount = 0;
     this.safeSaved = 0;
+    this.escapedHarmful = 0;
+    this.incorrectInterceptions = 0;
+    this.successfulScans = 0;
     this.state = "PLAYING";
     this.notifyState();
   }
@@ -251,6 +257,9 @@ export class Game {
         integrity: Math.round(this.integrity),
         destroyed: this.destroyedCount,
         safeSaved: this.safeSaved,
+        escapedHarmful: this.escapedHarmful,
+        incorrectInterceptions: this.incorrectInterceptions,
+        successfulScans: this.successfulScans,
         unlockedLevel: this.unlockedLevel,
       });
     }
@@ -431,6 +440,7 @@ export class Game {
           this.sfx.safe();
           this.effects.spawnPopup(this.width - 96, pkt.y, `SAFE +${pts}`, "#00ff9d", 14);
         } else if (pkt.isHostile) {
+          this.escapedHarmful += 1;
           this.damageCore(pkt.damage, this.width - 68, pkt.y, pkt.color);
         }
       }
@@ -458,11 +468,13 @@ export class Game {
       if (target.scanProgress >= 1) {
         const result = target.completeScan();
         if (result === "safe") {
+          this.successfulScans += 1;
           this.score += 60;
           this.sfx.safe();
           this.effects.spawnPopup(target.x, target.y - 22, "SCAN: SAFE ✓", "#00d4ff", 13);
           this.effects.spawnSparks(target.x, target.y, "#00d4ff", 8);
         } else if (result === "malware") {
+          this.successfulScans += 1;
           this.score += 60;
           this.sfx.hit();
           this.effects.spawnPopup(target.x, target.y - 22, "SCAN: MALWARE ✕", "#ff3864", 13);
@@ -496,7 +508,14 @@ export class Game {
         const dist = Math.hypot(this.player.x - pkt.x, this.player.y - pkt.y);
         if (dist <= this.player.shieldRadius + pkt.radius) {
           if (pkt.type === "safe") {
-            // Safe blue packets ALWAYS pass through untouched
+            // Penalize accidental blocking of safe blue packets once per packet
+            if (!pkt.penalized) {
+              pkt.penalized = true;
+              this.incorrectInterceptions += 1;
+              this.combo = 1;
+              this.score = Math.max(0, this.score - 50);
+              this.effects.spawnPopup(pkt.x, pkt.y - 18, "-50 SAFE BLOCKED", "#ffb800", 13);
+            }
             continue;
           }
           if (pkt.type === "powerup") {

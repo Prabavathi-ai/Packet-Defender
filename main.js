@@ -87,12 +87,20 @@ function renderStats(container, info) {
       <div class="value">${info.integrity}%</div>
     </div>
     <div class="stat-box">
-      <div class="label">NEUTRALIZED</div>
+      <div class="label">INTERCEPTED</div>
       <div class="value">${info.destroyed}</div>
     </div>
     <div class="stat-box">
       <div class="label">SAFE PASSED</div>
       <div class="value">${info.safeSaved}</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">ESCAPED</div>
+      <div class="value">${info.escapedHarmful ?? 0}</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">SCANS / MISBLOCKS</div>
+      <div class="value">${info.successfulScans ?? 0} / ${info.incorrectInterceptions ?? 0}</div>
     </div>
   `;
 }
