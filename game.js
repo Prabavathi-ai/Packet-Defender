@@ -185,6 +185,7 @@ export class Game {
     this.unlockedLevel = this.loadProgress();
     this.bestScores = this.loadBestScores();
     this.achievements = this.loadAchievements();
+    this.stats = this.loadStats();
     this.settings = {
       screenShake: true,
       particles: true,
@@ -267,6 +268,35 @@ export class Game {
       } catch {
         // Ignore storage errors
       }
+    }
+  }
+
+  loadStats() {
+    const fallback = { gamesPlayed: 0, totalIntercepted: 0, totalSafe: 0, totalMistakes: 0, bestScore: 0 };
+    try {
+      const parsed = JSON.parse(localStorage.getItem("pd_stats") || "{}");
+      return {
+        gamesPlayed: Number(parsed.gamesPlayed) || 0,
+        totalIntercepted: Number(parsed.totalIntercepted) || 0,
+        totalSafe: Number(parsed.totalSafe) || 0,
+        totalMistakes: Number(parsed.totalMistakes) || 0,
+        bestScore: Number(parsed.bestScore) || 0,
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  recordRunStats() {
+    this.stats.gamesPlayed += 1;
+    this.stats.totalIntercepted += this.destroyedCount;
+    this.stats.totalSafe += this.safeSaved;
+    this.stats.totalMistakes += this.escapedHarmful + this.incorrectInterceptions;
+    if (this.score > this.stats.bestScore) this.stats.bestScore = this.score;
+    try {
+      localStorage.setItem("pd_stats", JSON.stringify(this.stats));
+    } catch {
+      // Ignore storage errors
     }
   }
 
@@ -819,6 +849,7 @@ export class Game {
       this.currentLevel.darkCore && this.bossesSpawned >= 1 && !activeBoss;
     if (darkCoreDefeated || (this.elapsed >= this.currentLevel.duration && !activeBoss)) {
       this.saveBestScore(this.currentLevel.id, this.score, this.integrity);
+      this.recordRunStats();
       this.sfx.levelComplete();
       if (this.escapedHarmful === 0 && this.incorrectInterceptions === 0) {
         this.unlockAchievement("perfect_defender", "PERFECT DEFENDER");
@@ -845,6 +876,7 @@ export class Game {
     this.effects.spawnPopup(x, y, `-${amount}%`, "#ff3864", 16);
 
     if (this.integrity <= 0) {
+      this.recordRunStats();
       this.state = "GAME_OVER";
       this.notifyState();
     }
