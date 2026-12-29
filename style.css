@@ -148,6 +148,16 @@ body {
 
 .overlay.visible {
   display: flex;
+  animation: overlayFade 0.2s ease-out;
+}
+
+@keyframes overlayFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.overlay.visible .panel {
+  animation: viewFadeIn 0.26s ease-out;
 }
 
 /* Main menu overlay lets the live animated circuit canvas shine through */
@@ -524,9 +534,10 @@ kbd {
 }
 
 .level-card:hover {
-  border-color: rgba(0, 240, 255, 0.7);
-  background: rgba(0, 240, 255, 0.1);
-  transform: translateY(-2px);
+  border-color: rgba(0, 240, 255, 0.75);
+  background: rgba(0, 240, 255, 0.12);
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 8px 24px rgba(0, 240, 255, 0.18);
 }
 
 .level-card.selected {
