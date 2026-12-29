@@ -177,6 +177,7 @@ export class Game {
     this.integrity = this.maxIntegrity;
     this.elapsed = 0;
     this.spawnTimer = 0.6;
+    this.laneTimers = [0.5, 0.95];
     this.bossesSpawned = 0;
     this.destroyedCount = 0;
     this.safeSaved = 0;
@@ -422,10 +423,23 @@ export class Game {
       this.currentLevel.spawnInterval -
       (this.currentLevel.spawnInterval - this.currentLevel.minSpawnInterval) * progress;
 
-    this.spawnTimer -= dt;
-    if (this.spawnTimer <= 0 && this.elapsed < this.currentLevel.duration - 1.5) {
-      this.spawnWavePacket();
-      this.spawnTimer = interval;
+    if (this.currentLevel.dualLanes && this.elapsed < this.currentLevel.duration - 1.5) {
+      // Independent dual-lane spawner for Level 2: Dual Network Attack
+      const laneYs = [215, 505];
+      for (let i = 0; i < 2; i++) {
+        this.laneTimers[i] -= dt;
+        if (this.laneTimers[i] <= 0) {
+          const type = pickPacketType(this.currentLevel.weights);
+          this.packets.push(new Packet(type, 36, laneYs[i], this.currentLevel.speedScale));
+          this.laneTimers[i] = interval * (1.28 + Math.random() * 0.42);
+        }
+      }
+    } else {
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0 && this.elapsed < this.currentLevel.duration - 1.5) {
+        this.spawnWavePacket();
+        this.spawnTimer = interval;
+      }
     }
 
     // Update projectiles
@@ -627,6 +641,58 @@ export class Game {
     this.effects.drawBackground(ctx, this.currentLevel.theme);
     this.effects.drawEntryPortal(ctx);
     this.effects.drawFirewallLine(ctx, this.integrity / this.maxIntegrity);
+
+    // Dual-lane highlight strips for Level 2: Dual Network Attack
+    if (this.currentLevel.dualLanes) {
+      ctx.save();
+      const laneYs = [215, 505];
+      laneYs.forEach((ly, idx) => {
+        ctx.fillStyle = idx === 0 ? "rgba(0, 212, 255, 0.06)" : "rgba(184, 77, 255, 0.06)";
+        ctx.fillRect(52, ly - 58, this.width - 114, 116);
+        ctx.strokeStyle = idx === 0 ? "rgba(0, 212, 255, 0.28)" : "rgba(184, 77, 255, 0.28)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([10, 10]);
+        ctx.beginPath();
+        ctx.moveTo(52, ly - 58);
+        ctx.lineTo(this.width - 62, ly - 58);
+        ctx.moveTo(52, ly + 58);
+        ctx.lineTo(this.width - 62, ly + 58);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.font = "700 10px ui-monospace, Consolas, monospace";
+        ctx.fillStyle = idx === 0 ? "#00d4ff" : "#b84dff";
+        ctx.textAlign = "left";
+        ctx.fillText(idx === 0 ? "LANE A" : "LANE B", 68, ly - 42);
+      });
+      ctx.restore();
+    }
+
+    // Moving network hazards (oscillating patrol nodes)
+    if (this.currentLevel.movingHazards) {
+      for (const hz of this.currentLevel.movingHazards) {
+        const hy = hz.baseY + Math.sin(this.elapsed * hz.speed) * hz.amp;
+        ctx.save();
+        ctx.translate(hz.x, hy);
+        ctx.rotate(this.elapsed * 2.2);
+        ctx.fillStyle = "rgba(255, 122, 0, 0.22)";
+        ctx.strokeStyle = "#ff7a00";
+        ctx.shadowColor = "#ff7a00";
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(-hz.radius * 0.8, -hz.radius * 0.8, hz.radius * 1.6, hz.radius * 1.6, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.rotate(-this.elapsed * 2.2);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 8px ui-monospace, Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(hz.label || "HAZ", 0, 0);
+        ctx.restore();
+      }
+    }
 
     // Draw static network obstacles for the sector (e.g. Level 1 Cyber Training relay nodes)
     if (this.currentLevel.obstacles) {
