@@ -63,6 +63,13 @@ export class Packet {
     this.trail = [];
     this.trailTimer = 0;
 
+    // Packet scanning state (for yellow suspicious packets)
+    this.needsScan = type === "phishing" || type === "suspicious";
+    this.scanProgress = 0;
+    this.scanned = false;
+    this.beingScanned = false;
+    this.scanResult = null; // "safe" | "malware"
+
     switch (type) {
       // 1. BLUE — SAFE DATA (Diamond / Shield)
       case "safe":
@@ -259,6 +266,32 @@ export class Packet {
     return false;
   }
 
+  completeScan() {
+    if (!this.needsScan || this.scanned) return null;
+    this.scanned = true;
+    this.needsScan = false;
+    this.beingScanned = false;
+    // 45% chance suspicious packet is actually SAFE, 55% MALWARE
+    const isThreat = Math.random() < 0.55;
+    this.scanResult = isThreat ? "malware" : "safe";
+    if (isThreat) {
+      this.type = "malware";
+      this.color = "#ff3864";
+      this.symbol = "✕";
+      this.label = "MAL!";
+      this.damage = 14;
+      this.score = 220;
+    } else {
+      this.type = "safe";
+      this.color = "#00d4ff";
+      this.symbol = "✓";
+      this.label = "SAFE";
+      this.damage = 0;
+      this.score = 200;
+    }
+    return this.scanResult;
+  }
+
   drawTrail(ctx) {
     if (this.trail.length === 0) return;
     ctx.save();
@@ -435,6 +468,24 @@ export class Packet {
     ctx.fillStyle = this.color;
     ctx.globalAlpha = 0.92;
     ctx.fillText(this.label, 0, this.radius + 10);
+
+    // Circular scan progress ring for yellow suspicious packets
+    if (this.needsScan && this.scanProgress > 0) {
+      const ringR = this.radius + 9;
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = "rgba(255, 212, 0, 0.25)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "#00ffea";
+      ctx.shadowColor = "#00ffea";
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(0, 0, ringR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.scanProgress);
+      ctx.stroke();
+    }
 
     ctx.restore();
   }

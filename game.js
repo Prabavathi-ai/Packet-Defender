@@ -438,6 +438,40 @@ export class Game {
       if (!pkt.alive) this.packets.splice(i, 1);
     }
 
+    // Packet Scanning System: automatically scan yellow suspicious packets in range
+    const scanRange = 460;
+    this.activeScanTarget = null;
+    for (const pkt of this.packets) {
+      pkt.beingScanned = false;
+      if (!pkt.alive || !pkt.needsScan) continue;
+      const dist = Math.hypot(this.player.x - pkt.x, this.player.y - pkt.y);
+      if (dist <= scanRange && pkt.x < this.player.x) {
+        if (!this.activeScanTarget || dist < Math.hypot(this.player.x - this.activeScanTarget.x, this.player.y - this.activeScanTarget.y)) {
+          this.activeScanTarget = pkt;
+        }
+      }
+    }
+    if (this.activeScanTarget) {
+      const target = this.activeScanTarget;
+      target.beingScanned = true;
+      target.scanProgress = Math.min(1, target.scanProgress + dt * 1.55);
+      if (target.scanProgress >= 1) {
+        const result = target.completeScan();
+        if (result === "safe") {
+          this.score += 60;
+          this.sfx.safe();
+          this.effects.spawnPopup(target.x, target.y - 22, "SCAN: SAFE ✓", "#00d4ff", 13);
+          this.effects.spawnSparks(target.x, target.y, "#00d4ff", 8);
+        } else if (result === "malware") {
+          this.score += 60;
+          this.sfx.hit();
+          this.effects.spawnPopup(target.x, target.y - 22, "SCAN: MALWARE ✕", "#ff3864", 13);
+          this.effects.spawnSparks(target.x, target.y, "#ff3864", 8);
+        }
+        this.activeScanTarget = null;
+      }
+    }
+
     // Collisions: Player projectiles vs packets (phase safely through blue SAFE packets!)
     for (const proj of this.projectiles) {
       if (!proj.fromPlayer || !proj.alive) continue;
@@ -561,6 +595,26 @@ export class Game {
 
     for (const pkt of this.packets) pkt.draw(ctx);
     for (const proj of this.projectiles) proj.draw(ctx);
+
+    // Draw live scanning beam to the active yellow suspicious packet
+    if (this.state === "PLAYING" && this.activeScanTarget && this.activeScanTarget.alive) {
+      const t = this.activeScanTarget;
+      ctx.save();
+      const grad = ctx.createLinearGradient(this.player.x - 24, this.player.y, t.x, t.y);
+      grad.addColorStop(0, "rgba(0, 255, 234, 0.7)");
+      grad.addColorStop(1, "rgba(255, 212, 0, 0.45)");
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = "#00ffea";
+      ctx.shadowBlur = 12;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.moveTo(this.player.x - 24, this.player.y);
+      ctx.lineTo(t.x, t.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     this.player.draw(ctx);
 
     this.effects.drawEffects(ctx);
